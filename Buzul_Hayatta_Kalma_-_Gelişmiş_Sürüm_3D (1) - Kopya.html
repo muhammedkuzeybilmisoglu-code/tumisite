@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Buzul Hayatta Kalma: Açılar Macerası 3D - Gelişmiş Sürüm</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #040b16;
+            font-family: 'Inter', sans-serif;
+            color: #f8fafc;
+        }
+        h1, h2, h3, .game-font {
+            font-family: 'Fredoka', sans-serif;
+        }
+        #gameCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+        .glass-panel {
+            background: rgba(8, 20, 38, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(125, 211, 252, 0.28);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+        }
+        .glass-btn {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(14, 116, 144, 0.48));
+            border: 1px solid rgba(125, 211, 252, 0.42);
+            transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+        }
+        .glass-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.42), rgba(14, 116, 144, 0.72));
+            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
+        }
+        .glass-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+        #frostOverlay {
+            pointer-events: none;
+            position: fixed;
+            inset: 0;
+            box-shadow: inset 0 0 0px rgba(186, 230, 253, 0);
+            transition: box-shadow 0.4s ease;
+            z-index: 4;
+        }
+        #damageOverlay {
+            pointer-events: none;
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle, transparent 48%, rgba(220, 38, 38, 0.65) 100%);
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            z-index: 5;
+        }
+        /* Mobil D-Pad */
+        #dpadZone {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 20;
+            display: grid;
+            grid-template-columns: repeat(3, 48px);
+            grid-template-rows: repeat(3, 48px);
+            gap: 5px;
+        }
+        .dpad-btn {
+            background: rgba(15, 23, 42, 0.68);
+            border: 1.5px solid rgba(125, 211, 252, 0.45);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: #e0f2fe;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        }
+        .dpad-btn:active {
+            background: rgba(56, 189, 248, 0.5);
+            transform: scale(0.92);
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.55); border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+    <div id="frostOverlay"></div>
+    <div id="damageOverlay"></div>
+
+    <!-- ÜST HUD PANELİ -->
+    <div id="hudTop" class="fixed top-2.5 left-2.5 right-2.5 z-10 flex flex-wrap items-start justify-between gap-2 pointer-events-none hidden">
+        <!-- Sol: Durum Barları & Kaynaklar -->
+        <div class="glass-panel rounded-2xl p-2.5 sm:p-3 pointer-events-auto w-full sm:w-auto min-w-[285px]">
+            <div class="grid grid-cols-3 gap-2 text-[11px] sm:text-xs font-semibold">
+                <div>
+                    <div class="flex justify-between mb-1 text-sky-300">
+                        <span>🌡️ Isı</span>
+                        <span id="tempText">36.5°C</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-sky-500/30">
+                        <div id="tempBar" class="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-amber-400 transition-all duration-300" style="width: 92%"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between mb-1 text-rose-300">
+                        <span>❤️ Can</span>
+                        <span id="hpText">100</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-rose-500/30">
+                        <div id="hpBar" class="h-full bg-gradient-to-r from-red-600 to-rose-400 transition-all duration-300" style="width: 100%"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between mb-1 text-emerald-300">
+                        <span>🛡️ Direnç</span>
+                        <span id="resistText">%10</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-emerald-500/30">
+                        <div id="resistBar" class="h-full bg-gradient-to-r from-emerald-600 to-teal-300 transition-all duration-300" style="width: 10%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between mt-2 pt-2 border-t border-slate-700/60 text-xs gap-2 flex-wrap">
+                <div class="flex items-center gap-3">
+                    <span title="Odun">🪵 <b id="woodCount" class="text-amber-300">50</b></span>
+                    <span title="Buz">🧊 <b id="iceCount" class="text-cyan-300">35</b></span>
+                    <span title="Sınırsız Ok (1sn Bekleme)">🏹 <b id="arrowStatusText" class="text-lime-300">Hazır</b></span>
+                </div>
+                <span id="activeFireBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-400/30">
+                    🔥 Standart Kamp Ateşi
+                </span>
+            </div>
+        </div>
+
+        <!-- Orta: 15sn Açı Sorusu & Kilometre Taşları -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2 pointer-events-auto flex flex-col items-center justify-center mx-auto sm:mx-0">
+            <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-sky-100">
+                <span>📐 Açı: <b id="solvedCount" class="text-amber-300">0 / 10</b></span>
+                <span class="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-200 text-xs">
+                    ⏱️ Soru: <b id="autoQuizTimerText">15s</b>
+                </span>
+            </div>
+            <div class="w-56 h-2 bg-slate-900/90 rounded-full overflow-hidden my-1.5 border border-sky-400/30">
+                <div id="questBar" class="h-full bg-gradient-to-r from-sky-400 via-indigo-400 to-amber-400 transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] sm:text-[11px] text-cyan-200 font-medium">
+                <span id="timeDisplay" class="text-amber-300 font-bold">☀️ Gündüz</span>
+                <span>•</span>
+                <span>3: Çadır | 6: İglo | 10: Kule</span>
+            </div>
+        </div>
+
+        <!-- Sağ: Yeni Mağazalar & Aksiyon Butonları -->
+        <div class="flex items-center gap-1.5 pointer-events-auto ml-auto sm:ml-0 flex-wrap justify-end">
+            <button id="btnOpenHouses" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-bold flex flex-col items-center text-emerald-200 border-emerald-400/45">
+                <span class="text-base">🏡</span>
+                <span>Evler</span>
+            </button>
+            <button id="btnOpenFires" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-bold flex flex-col items-center text-orange-200 border-orange-400/45">
+                <span class="text-base">🔥</span>
+                <span>Ateşler</span>
+            </button>
+            <button id="btnOpenClothing" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-bold flex flex-col items-center text-sky-100">
+                <span class="text-base">🧥</span>
+                <span>Montlar</span>
+            </button>
+            <button id="btnOpenSkills" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-bold flex flex-col items-center text-amber-100">
+                <span class="text-base">⚡</span>
+                <span>Yetenek</span>
+            </button>
+            <button id="btnShootBowHud" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-bold flex flex-col items-center text-lime-200 border-lime-400/45">
+                <span class="text-base">🏹</span>
+                <span>Ok At</span>
+            </button>
+            <button id="btnToggleTorch" class="glass-btn rounded-xl px-2.5 py-2 text-xs font-bold flex flex-col items-center text-yellow-200">
+                <span class="text-base">🪄</span>
+                <span id="torchBtnLabel">Asa</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Üst Bildirim (Toast) -->
+    <div id="toastBanner" class="fixed top-28 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-all duration-300 -translate-y-2 max-w-[92vw]">
+        <div id="toastContent" class="glass-panel px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold text-white border border-sky-400/50 shadow-xl text-center">
+            Bildirim
+        </div>
+    </div>
+
+    <!-- Yakın Kaynak Etkileşim Butonu -->
+    <div id="interactPrompt" class="fixed bottom-36 left-1/2 -translate-x-1/2 z-15 hidden">
+        <button id="btnInteractCenter" class="glass-panel px-5 py-3 rounded-2xl text-xs sm:text-sm font-bold text-amber-200 border-2 border-amber-400/75 flex items-center gap-2 hover:scale-105 transition shadow-xl">
+            <span id="interactIcon">⛏️</span>
+            <span id="interactText">Açı Çöz ve Topla [E / Space]</span>
+        </button>
+    </div>
+
+    <!-- MOBİL KONTROLLER (D-Pad + Aksiyon Butonları) -->
+    <div id="mobileControls" class="hidden">
+        <div id="dpadZone">
+            <div></div>
+            <button class="dpad-btn" data-dir="up">⬆️</button>
+            <div></div>
+            <button class="dpad-btn" data-dir="left">⬅️</button>
+            <div class="rounded-full bg-sky-500/20 border border-sky-400/30 m-2"></div>
+            <button class="dpad-btn" data-dir="right">➡️</button>
+            <div></div>
+            <button class="dpad-btn" data-dir="down">⬇️</button>
+            <div></div>
+        </div>
+
+        <div class="fixed bottom-5 right-5 z-20 flex flex-col items-end gap-2.5">
+            <div class="flex gap-2.5">
+                <button id="btnMobileTorch" class="w-14 h-14 rounded-full glass-panel border-2 border-orange-400/60 flex items-center justify-center text-2xl shadow-lg active:scale-90" title="Meşale / Alev Asası">
+                    🔥
+                </button>
+                <button id="btnMobileShoot" class="w-14 h-14 rounded-full bg-gradient-to-br from-lime-500 to-emerald-700 border-2 border-lime-200 flex items-center justify-center text-2xl shadow-lg active:scale-90" title="Ok At">
+                    🏹
+                </button>
+            </div>
+            <button id="btnMobileAction" class="w-20 h-20 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 border-2 border-amber-200 flex flex-col items-center justify-center text-white font-bold shadow-xl active:scale-90">
+                <span class="text-2xl">⛏️</span>
+                <span class="text-[11px]">TOPLA</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- PC KONTROL İPUCU ÇUBUĞU -->
+    <div id="pcHintBar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-10 glass-panel px-4 py-1.5 rounded-full text-[11px] text-slate-300 hidden md:flex items-center gap-3.5 pointer-events-none">
+        <span><b>WASD / Oklar:</b> Yürü</span>
+        <span><b>Sol Tık / R:</b> 🏹 Ok At</span>
+        <span><b>E / Space:</b> ⛏️ Kaynak Topla</span>
+        <span><b>F:</b> 🔥 Alev Asası</span>
+        <span><b>Sağ Tık Sürükle / Q-C:</b> Kamera</span>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- MODAL 1: GÖRSEL AÇI SORUSU PENCERESİ                       -->
+    <!-- ========================================================== -->
+    <div id="angleModal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-xl w-full p-5 sm:p-6 border-2 border-sky-400/50 shadow-2xl">
+            <div class="flex items-center justify-between pb-2.5 border-b border-slate-700/70">
+                <span id="questionCategory" class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30">
+                    📐 Açı Geometrisi
+                </span>
+                <span id="questionRewardBadge" class="text-xs font-bold text-amber-300">
+                    🎁 +20 Odun, +15 Buz
+                </span>
+            </div>
+
+            <div class="my-3 bg-slate-900/90 rounded-2xl p-3 border border-slate-700/80 flex items-center justify-center">
+                <svg id="angleSvg" viewBox="0 0 320 165" class="w-full max-h-40"></svg>
+            </div>
+
+            <h3 id="questionTitle" class="text-base sm:text-lg font-bold text-white mb-3 leading-snug">
+                Soru metni
+            </h3>
+
+            <div id="angleHintBox" class="hidden mb-3 p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-xs text-amber-200">
+                💡 <b>İpucu:</b> <span id="angleHintText"></span>
+            </div>
+
+            <div id="optionsGrid" class="grid grid-cols-2 gap-2.5 mb-3"></div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
+                <button id="btnUseHint" class="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500/35 font-semibold">
+                    💡 İpucu Göster
+                </button>
+                <span class="text-slate-400">Oyun soru sırasında duraklatıldı</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- MODAL 2: YENİ EVLER MAĞAZASI                               -->
+    <!-- ========================================================== -->
+    <div id="housesModal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-4xl w-full p-5 sm:p-6 border-2 border-emerald-400/45 max-h-[88vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/70">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-emerald-200">🏡 Yeni Kutup Evleri & Kaleler</h2>
+                    <p class="text-xs text-slate-300">İnşa ettiğin her yapı 3D haritada yükselir; ısı koruması, can yenileme ve düşman kalkanı sağlar!</p>
+                </div>
+                <button id="btnCloseHouses" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-lg font-bold">✕</button>
+            </div>
+            <div class="my-3 px-4 py-2 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 flex items-center justify-between text-xs sm:text-sm font-semibold">
+                <span>Mevcut Kaynakların:</span>
+                <span>🪵 <b id="houseWood" class="text-amber-300">0</b> Odun | 🧊 <b id="houseIce" class="text-cyan-300">0</b> Buz</span>
+            </div>
+            <div id="housesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- MODAL 3: YENİ ATEŞLER & OCAKLAR MAĞAZASI                   -->
+    <!-- ========================================================== -->
+    <div id="firesModal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-3xl w-full p-5 sm:p-6 border-2 border-orange-400/45 max-h-[88vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/70">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-orange-200">🔥 Yeni Ateşler & Plazma Ocakları</h2>
+                    <p class="text-xs text-slate-300">Kamp ateşini geliştirerek ısı alanını genişlet, rengini değiştir ve düşmanları uzak tut!</p>
+                </div>
+                <button id="btnCloseFires" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-lg font-bold">✕</button>
+            </div>
+            <div class="my-3 px-4 py-2 rounded-2xl bg-orange-950/60 border border-orange-500/30 flex items-center justify-between text-xs sm:text-sm font-semibold">
+                <span>Mevcut Kaynakların:</span>
+                <span>🪵 <b id="fireWood" class="text-amber-300">0</b> Odun | 🧊 <b id="fireIce" class="text-cyan-300">0</b> Buz</span>
+            </div>
+            <div id="firesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- MODAL 4: YENİ MONTLAR & ZIRHLAR MAĞAZASI                   -->
+    <!-- ========================================================== -->
+    <div id="clothingModal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-3xl w-full p-5 sm:p-6 border-2 border-sky-400/45 max-h-[88vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/70">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-sky-200">🧥 Yeni Montlar & Kuzey Işığı Zırhları</h2>
+                    <p class="text-xs text-slate-300">Aldığın her mont ve zırh 3D karakterinin üzerinde anında görünür ve soğuk direncini artırır!</p>
+                </div>
+                <button id="btnCloseClothing" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-lg font-bold">✕</button>
+            </div>
+            <div class="my-3 px-4 py-2 rounded-2xl bg-sky-950/60 border border-sky-500/30 flex items-center justify-between text-xs sm:text-sm font-semibold">
+                <span>Toplam Direnç: <b id="modalColdResist" class="text-cyan-300">%10</b></span>
+                <span>🪵 <b id="clothWood" class="text-amber-300">0</b> | 🧊 <b id="clothIce" class="text-cyan-300">0</b></span>
+            </div>
+            <div id="clothingList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- MODAL 5: YETENEK AĞACI                                     -->
+    <!-- ========================================================== -->
+    <div id="skillsModal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-2xl w-full p-5 sm:p-6 border-2 border-amber-400/45 max-h-[88vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/70">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-amber-200">⚡ Hayatta Kalma Yetenekleri</h2>
+                    <p class="text-xs text-slate-300">Odun ve buz harcayarak hızını, ok gücünü ve geometri ustalığını geliştir.</p>
+                </div>
+                <button id="btnCloseSkills" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-lg font-bold">✕</button>
+            </div>
+            <div class="my-3 px-4 py-2 rounded-2xl bg-amber-950/50 border border-amber-500/30 flex items-center justify-between text-xs sm:text-sm font-semibold">
+                <span>Kaynakların:</span>
+                <span>🪵 <b id="skillWood" class="text-amber-300">0</b> Odun | 🧊 <b id="skillIce" class="text-cyan-300">0</b> Buz</span>
+            </div>
+            <div id="skillsList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- BAŞLANGIÇ & OYUN SONU EKRANI                               -->
+    <!-- ========================================================== -->
+    <div id="startScreen" class="fixed inset-0 z-50 bg-gradient-to-b from-slate-950/80 via-sky-950/70 to-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center border-2 border-sky-400/45 shadow-2xl">
+            <div class="text-5xl mb-2">🌌🏔️🏹🏰🐺</div>
+            <h1 id="mainTitle" class="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-sky-200 via-white to-amber-200 bg-clip-text text-transparent mb-1">
+                Buzul Hayatta Kalma
+            </h1>
+            <p id="subTitle" class="text-sm sm:text-base text-cyan-300 font-semibold mb-4">
+                Gelişmiş Sürüm 3D — Yeni Evler, Ateşler, Montlar & Düşmanlar
+            </p>
+            <div id="storyBox" class="bg-slate-900/75 rounded-2xl p-4 text-left text-xs sm:text-sm text-slate-200 space-y-2 mb-5 border border-slate-700/80">
+                <p>📐 <b>Açılar & Yapılar:</b> Ağaçlara, buz kristallerine veya buz gölü balık deliğine yaklaşıp (<b>E / Space</b>) ya da <b>15 saniyede bir</b> gelen soruları çöz! <b>3: Çadır, 6: İglo, 10: Kurtuluş Kulesi</b>.</p>
+                <p>🏡🔥🧥 <b>Yeni Ekipmanlar:</b> <b>Avcı Kulübesi, Taş Ev, Cam Gözlemevi, Kuzey Kalesi</b> inşa et; <b>Mavi Buzul Ateşi</b> & <b>Plazma Ocağı</b> yak; <b>Ejderha Pulu Mont</b> & <b>Kuzey Işığı Zırhı</b> kuşan!</p>
+                <p>🐺🐻❄️ <b>4 Yeni Düşman:</b> <b>Kutup Ayısı, Buzul Kurdu, Kar Golemi (Yeti)</b> ve gece beliren <b>Gölge Buz Ruhu</b>na karşı <b>Sol Tık / R</b> ile sınırsız ok at!</p>
+            </div>
+            <div id="engineStatusMsg" class="text-xs text-emerald-300 mb-3 font-semibold">⏳ 3D Buzul Dünyası Yükleniyor...</div>
+            <button id="btnStartGame" class="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-400 via-cyan-400 to-amber-400 text-slate-950 font-extrabold text-lg shadow-lg hover:scale-[1.02] active:scale-95 transition">
+                ❄️ MACERAYA BAŞLA
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- ÇİFT CDN FALLBACK'Lİ THREE.JS YÜKLEYİCİ & OYUN MOTORU      -->
+    <!-- ========================================================== -->
+    <script>
+    (function loadThreeWithFallback() {
+        const cdnList = [
+            "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+            "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
+        ];
+        let index = 0;
+
+        function tryLoad() {
+            if (window.THREE) {
+                bootGameEngine();
+                return;
+            }
+            if (index >= cdnList.length) {
+                document.getElementById('engineStatusMsg').innerText = "⚠️ 3D Grafik kütüphanesi yüklenemedi, lütfen internet bağlantınızı kontrol edip yenileyin.";
+                document.getElementById('engineStatusMsg').className = "text-xs text-rose-400 mb-3 font-bold";
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = cdnList[index];
+            script.async = true;
+            script.onload = () => {
+                if (window.THREE) {
+                    bootGameEngine();
+                } else {
+                    index++;
+                    tryLoad();
+                }
+            };
+            script.onerror = () => {
+                index++;
+                tryLoad();
+            };
+            document.head.appendChild(script);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', tryLoad);
+        } else {
+            tryLoad();
+        }
+    })();
+
+    function bootGameEngine() {
+        const statusEl = document.getElementById('engineStatusMsg');
+        statusEl.innerText = "✅ 3D Motor Hazır! Başlamak için tıkla veya Enter'a bas.";
+
+        // --- WEB AUDIO SENTEZLEYİCİ ---
+        const SoundFX = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            },
+            tone(freq, type, duration, delay = 0, vol = 0.12) {
+                if (!this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(this.ctx.currentTime + delay);
+                    osc.stop(this.ctx.currentTime + delay + duration);
+                } catch (e) {}
+            },
+            playCorrect() {
+                this.tone(523.25, 'sine', 0.14, 0, 0.14);
+                this.tone(659.25, 'sine', 0.14, 0.09, 0.14);
+                this.tone(783.99, 'triangle', 0.25, 0.18, 0.16);
+            },
+            playWrong() {
+                this.tone(190, 'sawtooth', 0.22, 0, 0.12);
+                this.tone(145, 'sawtooth', 0.3, 0.14, 0.12);
+            },
+            playBuild() {
+                this.tone(330, 'triangle', 0.15, 0, 0.15);
+                this.tone(440, 'triangle', 0.15, 0.1, 0.15);
+                this.tone(660, 'triangle', 0.28, 0.2, 0.16);
+            },
+            playBow() {
+                this.tone(520, 'triangle', 0.08, 0, 0.12);
+                this.tone(250, 'sine', 0.12, 0.03, 0.1);
+            },
+            playHit() {
+                this.tone(140, 'square', 0.12, 0, 0.14);
+            },
+            playRoar() {
+                this.tone(95, 'sawtooth', 0.28, 0, 0.16);
+                this.tone(72, 'sawtooth', 0.35, 0.15, 0.16);
+            }
+        };
+
+        // --- OYUN DURUMU ---
+        const GameState = {
+            isPlaying: false,
+            isModalOpen: false,
+            temp: 36.5,
+            hp: 100,
+            maxHp: 100,
+            wood: 50,
+            ice: 35,
+            arrowCooldown: 0,
+            solvedQuestions: 0,
+            targetQuestions: 10,
+            autoQuizTimer: 15.0,
+            hasTent: false,
+            hasIgloo: false,
+            hasBeacon: false,
+            torchActive: false,
+            activeFireId: 'basic',
+            timeOfDay: 0.22,
+            nearestInteractable: null,
+            currentQuestion: null,
+
+            // 1. YENİ EVLER (4 Satın Alınabilir + 3 Açı Kilometre Taşı = 7 Yapı)
+            houses: [
+                {
+                    id: 'cabin',
+                    name: 'Ahşap Avcı Kulübesi',
+                    icon: '🛖',
+                    woodCost: 90,
+                    iceCost: 55,
+                    warmBonus: 1.8,
+                    hpRegen: 0.5,
+                    passiveRate: 0,
+                    owned: false,
+                    desc: 'Bacası tüten sıcak kütük kulübe. Yakınında hızla ısınır ve ayılardan korunursun.'
+                },
+                {
+                    id: 'stoneHouse',
+                    name: 'Şömineli Taş Ev',
+                    icon: '🏠',
+                    woodCost: 160,
+                    iceCost: 110,
+                    warmBonus: 3.0,
+                    hpRegen: 1.5,
+                    passiveRate: 0,
+                    owned: false,
+                    desc: 'Parlayan pencereli taş ev. Can ve vücut ısısını hızla yeniler.'
+                },
+                {
+                    id: 'observatory',
+                    name: 'Cam Tavanlı Buzul Gözlemevi',
+                    icon: '🔭',
+                    woodCost: 240,
+                    iceCost: 180,
+                    warmBonus: 4.2,
+                    hpRegen: 2.5,
+                    passiveRate: 1,
+                    owned: false,
+                    desc: 'Kuzey ışıklarını izleyen kristal kubbeli gözlemevi! Pasif odun/buz üretir ve tüm düşmanları uzak tutar.'
+                },
+                {
+                    id: 'fortress',
+                    name: 'Kraliyet Kuzey Kalesi',
+                    icon: '🏰',
+                    woodCost: 360,
+                    iceCost: 280,
+                    warmBonus: 6.0,
+                    hpRegen: 4.0,
+                    passiveRate: 2,
+                    owned: false,
+                    desc: 'Çift kuleli görkemli buzul kalesi! Maksimum koruma, anında tam ısınma ve yüksek pasif kaynak üretimi.'
+                }
+            ],
+
+            // 2. YENİ ATEŞLER (3 Farklı Kamp Ocağı + Elde Alev Asası)
+            fires: [
+                {
+                    id: 'basic',
+                    name: 'Standart Kamp Ateşi',
+                    icon: '🔥',
+                    woodCost: 0,
+                    iceCost: 0,
+                    warmRadius: 5.2,
+                    warmRate: 1.0,
+                    repelRadius: 0,
+                    color1: 0xff6b00,
+                    color2: 0xfacc15,
+                    lightColor: 0xff7b00,
+                    owned: true,
+                    desc: 'Klasik odun ateşi. Yakınında ısınmanı sağlar.'
+                },
+                {
+                    id: 'blueGlacial',
+                    name: 'Mavi Buzul Ateşi',
+                    icon: '🩵',
+                    woodCost: 45,
+                    iceCost: 35,
+                    warmRadius: 8.5,
+                    warmRate: 2.2,
+                    repelRadius: 7.5,
+                    color1: 0x0284c7,
+                    color2: 0x38bdf8,
+                    lightColor: 0x38bdf8,
+                    owned: false,
+                    desc: 'Buz kristalleriyle beslenen mavi alev! 2 kat geniş ısı alanı ve ruhlara karşı koruma.'
+                },
+                {
+                    id: 'plasmaBrazier',
+                    name: 'Kristal Plazma Ocağı',
+                    icon: '🔮',
+                    woodCost: 95,
+                    iceCost: 80,
+                    warmRadius: 13.0,
+                    warmRate: 4.0,
+                    repelRadius: 14.0,
+                    color1: 0xc026d3,
+                    color2: 0xf472b6,
+                    lightColor: 0xe879f9,
+                    owned: false,
+                    desc: 'Antik enerji yayan plazma ocağı! Çok geniş alanda anında ısıtır ve TÜM düşmanları kovar.'
+                }
+            ],
+
+            // 3. YENİ MONTLAR & ZIRHLAR (5 Farklı Giyilebilir 3D Ekipman)
+            clothes: [
+                {
+                    id: 'glovesHat',
+                    name: 'Yün Bere & Eldiven',
+                    icon: '🧤',
+                    woodCost: 30,
+                    iceCost: 20,
+                    resist: 15,
+                    speedBonus: 0,
+                    hpBonus: 0,
+                    enemyResist: 0,
+                    owned: false,
+                    desc: '+%15 Soğuk Direnci sağlar. Karakterinde kırmızı yün bere ve eldiven görünür.'
+                },
+                {
+                    id: 'boots',
+                    name: 'Kalın Kar Botu',
+                    icon: '🥾',
+                    woodCost: 50,
+                    iceCost: 35,
+                    resist: 15,
+                    speedBonus: 0.20,
+                    hpBonus: 0,
+                    enemyResist: 0,
+                    owned: false,
+                    desc: '+%20 Hareket Hızı ve +%15 Soğuk Direnci kazandırır.'
+                },
+                {
+                    id: 'explorerParka',
+                    name: 'Kutup Kaşifi Parkası',
+                    icon: '🧥',
+                    woodCost: 85,
+                    iceCost: 65,
+                    resist: 25,
+                    speedBonus: 0.05,
+                    hpBonus: 20,
+                    enemyResist: 0.15,
+                    owned: false,
+                    desc: 'Turuncu kürk yakalı keşif montu! +%25 Soğuk Direnci ve +20 Maksimum Can.'
+                },
+                {
+                    id: 'dragonFurCoat',
+                    name: 'Ejderha Pulu Kürk Mont',
+                    icon: '🐉',
+                    woodCost: 140,
+                    iceCost: 110,
+                    resist: 30,
+                    speedBonus: 0.08,
+                    hpBonus: 35,
+                    enemyResist: 0.30,
+                    owned: false,
+                    desc: 'Kızıl ve altın işlemeli ağır kürk mont! +%30 Soğuk Direnci ve +%30 Düşman Hasar Koruması.'
+                },
+                {
+                    id: 'auroraArmor',
+                    name: 'Efsanevi Kuzey Işığı Zırhı',
+                    icon: '🛡️',
+                    woodCost: 220,
+                    iceCost: 175,
+                    resist: 40,
+                    speedBonus: 0.12,
+                    hpBonus: 50,
+                    enemyResist: 0.50,
+                    owned: false,
+                    desc: 'Parlayan kristal zırh! Soğuğa karşı neredeyse tam bağışıklık ve +%50 Düşman Hasar Azaltma.'
+                }
+            ],
+
+            // 4. YETENEK AĞACI
+            skills: [
+                {
+                    id: 'swiftRun',
+                    name: 'Hızlı Koşu',
+                    icon: '👟',
+                    level: 0,
+                    maxLevel: 3,
+                    baseWood: 35,
+                    baseIce: 25,
+                    desc: 'Her seviyede karda koşma hızını +%18 artırır.'
+                },
+                {
+                    id: 'bowPower',
+                    name: 'Keskin Nişancı / Yay Gücü',
+                    icon: '🏹',
+                    level: 0,
+                    maxLevel: 3,
+                    baseWood: 45,
+                    baseIce: 30,
+                    desc: 'Okların hızını ve tüm düşmanlara verdiği hasarı artırır.'
+                },
+                {
+                    id: 'angleMaster',
+                    name: 'Açı Ustası',
+                    icon: '📐',
+                    level: 0,
+                    maxLevel: 3,
+                    baseWood: 55,
+                    baseIce: 40,
+                    desc: 'Doğru çözülen her sorudan +%50 daha fazla odun ve buz kazandırır.'
+                },
+                {
+                    id: 'fireMaster',
+                    name: 'Ateş & Isı Ustalığı',
+                    icon: '🔥',
+                    level: 0,
+                    maxLevel: 3,
+                    baseWood: 45,
+                    baseIce: 35,
+                    desc: 'Ateşler, alev asası ve evlerin ısınma hızını 2 kat artırır.'
+                }
+            ]
+        };
+
+        // --- GÖRSEL GEOMETRİ AÇI SORULARI ---
+        const AngleQuestions = [
+            {
+                category: "Tümler Açılar (90°)",
+                question: "Ölçüsü 32° olan bir dar açının tümleri (90°'ye tamamlayanı) kaç derecedir?",
+                hint: "Tümler iki açının toplamı 90° (dik açı) eder: 90° - 32°",
+                options: ["48°", "58°", "68°", "148°"],
+                correct: 1,
+                svg: `<line x1="65" y1="140" x2="255" y2="140" stroke="#38bdf8" stroke-width="3"/>
+                      <line x1="65" y1="140" x2="65" y2="25" stroke="#38bdf8" stroke-width="3"/>
+                      <line x1="65" y1="140" x2="220" y2="50" stroke="#fbbf24" stroke-width="3"/>
+                      <rect x="65" y="122" width="18" height="18" fill="none" stroke="#94a3b8" stroke-width="2"/>
+                      <text x="135" y="128" fill="#fbbf24" font-size="15" font-weight="bold">32°</text>
+                      <text x="78" y="82" fill="#f43f5e" font-size="17" font-weight="bold">?</text>`
+            },
+            {
+                category: "Bütünler Açılar (180°)",
+                question: "Doğru açı (180°) üzerindeki komşu iki açıdan biri 125° ise diğeri kaç derecedir?",
+                hint: "Bütünler iki açının toplamı 180° dir: 180° - 125°",
+                options: ["45°", "55°", "65°", "75°"],
+                correct: 1,
+                svg: `<line x1="30" y1="130" x2="290" y2="130" stroke="#38bdf8" stroke-width="3"/>
+                      <line x1="160" y1="130" x2="95" y2="42" stroke="#fbbf24" stroke-width="3"/>
+                      <path d="M 118 130 A 42 42 0 0 1 135 96" fill="none" stroke="#f43f5e" stroke-width="2.5"/>
+                      <path d="M 135 96 A 42 42 0 0 1 202 130" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+                      <text x="182" y="104" fill="#fbbf24" font-size="15" font-weight="bold">125°</text>
+                      <text x="100" y="116" fill="#f43f5e" font-size="17" font-weight="bold">?</text>`
+            },
+            {
+                category: "Üçgenin İç Açıları (180°)",
+                question: "Bir üçgenin iki iç açısı 55° ve 45° olduğuna göre üçüncü iç açısı kaç derecedir?",
+                hint: "Üçgenin iç açıları toplamı 180° dir: 180° - (55° + 45°)",
+                options: ["70°", "80°", "90°", "100°"],
+                correct: 1,
+                svg: `<polygon points="60,142 260,142 155,28" fill="rgba(56,189,248,0.14)" stroke="#38bdf8" stroke-width="3"/>
+                      <text x="85" y="132" fill="#fbbf24" font-size="14" font-weight="bold">55°</text>
+                      <text x="212" y="132" fill="#fbbf24" font-size="14" font-weight="bold">45°</text>
+                      <text x="148" y="64" fill="#f43f5e" font-size="17" font-weight="bold">?</text>`
+            },
+            {
+                category: "Açı Çeşitleri",
+                question: "Ölçüsü 90° ile 180° arasında olan (örneğin 135°) açılara ne ad verilir?",
+                hint: "90° dik açıdır; 90° den büyük 180° den küçük açılar geniş açıdır.",
+                options: ["Dar Açı", "Dik Açı", "Geniş Açı", "Doğru Açı"],
+                correct: 2,
+                svg: `<line x1="155" y1="135" x2="280" y2="135" stroke="#38bdf8" stroke-width="3"/>
+                      <line x1="155" y1="135" x2="55" y2="45" stroke="#fbbf24" stroke-width="3"/>
+                      <path d="M 118 102 A 48 48 0 0 1 203 135" fill="none" stroke="#f43f5e" stroke-width="3"/>
+                      <text x="145" y="82" fill="#f43f5e" font-size="15" font-weight="bold">135° (?)</text>`
+            },
+            {
+                category: "Dik Açı ve Tümler",
+                question: "Bir dik açı (90°) iki parçaya ayrılmıştır. Bir parça 64° ise diğer parça kaç derecedir?",
+                hint: "90° - 64° işlemini yap.",
+                options: ["26°", "36°", "116°", "16°"],
+                correct: 0,
+                svg: `<line x1="70" y1="140" x2="250" y2="140" stroke="#38bdf8" stroke-width="3"/>
+                      <line x1="70" y1="140" x2="70" y2="25" stroke="#38bdf8" stroke-width="3"/>
+                      <line x1="70" y1="140" x2="175" y2="35" stroke="#fbbf24" stroke-width="3"/>
+                      <rect x="70" y="122" width="18" height="18" fill="none" stroke="#94a3b8" stroke-width="2"/>
+                      <text x="135" y="126" fill="#fbbf24" font-size="15" font-weight="bold">64°</text>
+                      <text x="80" y="75" fill="#f43f5e" font-size="16" font-weight="bold">?</text>`
+            },
+            {
+                category: "Doğru Açı",
+                question: "Kolları zıt yönlere uzanan ve ölçüsü tam 180° olan açıya ne ad verilir?",
+                hint: "Dümdüz bir doğru oluşturan açı 180° dir.",
+                options: ["Tam Açı", "Dik Açı", "Doğru Açı", "Dar Açı"],
+                correct: 2,
+                svg: `<line x1="35" y1="100" x2="285" y2="100" stroke="#38bdf8" stroke-width="3.5"/>
+                      <circle cx="160" cy="100" r="5" fill="#fbbf24"/>
+                      <path d="M 110 100 A 50 50 0 0 1 210 100" fill="none" stroke="#f43f5e" stroke-width="3"/>
+                      <text x="142" y="42" fill="#f43f5e" font-size="16" font-weight="bold">180° (?)</text>`
+            },
+            {
+                category: "Dik Üçgen",
+                question: "Bir dik üçgende açılardan biri 90°, diğeri 38° ise üçüncü açı kaç derecedir?",
+                hint: "180° - (90° + 38°) = 90° - 38°",
+                options: ["42°", "52°", "62°", "142°"],
+                correct: 1,
+                svg: `<polygon points="75,140 255,140 75,32" fill="rgba(56,189,248,0.14)" stroke="#38bdf8" stroke-width="3"/>
+                      <rect x="75" y="122" width="18" height="18" fill="none" stroke="#94a3b8" stroke-width="2"/>
+                      <text x="192" y="130" fill="#fbbf24" font-size="14" font-weight="bold">38°</text>
+                      <text x="85" y="75" fill="#f43f5e" font-size="16" font-weight="bold">?</text>`
+            },
+            {
+                category: "Ters Açılar",
+                question: "Kesişen iki doğrunun oluşturduğu ters açılardan biri 72° ise karşısındaki açı kaç derecedir?",
+                hint: "Ters açıların ölçüleri her zaman birbirine eşittir!",
+                options: ["18°", "72°", "108°", "90°"],
+                correct: 1,
+                svg: `<line x1="50" y1="28" x2="270" y2="142" stroke="#38bdf8" stroke-width="3"/>
+                      <line x1="50" y1="142" x2="270" y2="28" stroke="#38bdf8" stroke-width="3"/>
+                      <text x="95" y="90" fill="#fbbf24" font-size="15" font-weight="bold">72°</text>
+                      <text x="205" y="90" fill="#f43f5e" font-size="16" font-weight="bold">?</text>`
+            }
+        ];
+
+        // --- THREE.JS 3D DEĞİŞKENLER ---
+        let scene, camera, renderer;
+        let sunLight, hemiLight, fireLight, torchLight;
+        let playerGroup, playerLimbs = {}, playerGear = {}, torchMesh, torchFlame;
+        let campfireGroup, fireParticles = [], sparkParticles = [], fireAuraRing;
+        let tentGroup, iglooGroup, beaconGroup;
+        let houseMeshes = {}, smokeParticles = [];
+        let auroraMeshes = [], starField;
+        let snowSystem, snowGeo;
+        let interactables = [];
+        let enemies = [];
+        let activeArrows = [];
+        const worldRadius = 62;
+
+        // Kontroller
+        const keys = {
+            w: false, a: false, s: false, d: false,
+            q: false, c: false,
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false
+        };
+        let dpadVec = { x: 0, y: 0 };
+        let cameraYaw = 0;
+        let cameraPitch = 0.44;
+        let isDraggingCam = false;
+        let prevPointer = { x: 0, y: 0 };
+        let walkCycle = 0;
+
+        // --- PROSEDÜREL PBR DOKULAR ---
+        function createSnowTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 512, 512);
+            grad.addColorStop(0, '#eef6fd');
+            grad.addColorStop(0.5, '#dcecf8');
+            grad.addColorStop(1, '#e8f4fd');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 512);
+
+            for (let i = 0; i < 8500; i++) {
+                const x = Math.random() * 512;
+                const y = Math.random() * 512;
+                const r = Math.random() * 2.2;
+                ctx.fillStyle = Math.random() > 0.35 ? 'rgba(255,255,255,0.88)' : 'rgba(147,197,253,0.45)';
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(22, 22);
+            return tex;
+        }
+
+        function createBarkTexture() {
+            const c = document.createElement('canvas');
+            c.width = 128; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#4a2e1b';
+            ctx.fillRect(0, 0, 128, 256);
+            ctx.strokeStyle = '#2d1a0e';
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 45; i++) {
+                const x = Math.random() * 128;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x + (Math.random() - 0.5) * 10, 256);
+                ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createLogWallTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(0, 0, 256, 256);
+            for (let y = 0; y < 256; y += 32) {
+                const g = ctx.createLinearGradient(0, y, 0, y + 32);
+                g.addColorStop(0, '#451a03');
+                g.addColorStop(0.5, '#92400e');
+                g.addColorStop(1, '#451a03');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, y, 256, 30);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createStoneWallTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(0, 0, 256, 256);
+            for (let y = 0; y < 256; y += 32) {
+                const off = (y / 32) % 2 === 0 ? 0 : 24;
+                for (let x = -24; x < 256; x += 48) {
+                    ctx.fillStyle = (x + y) % 3 === 0 ? '#64748b' : '#52637a';
+                    ctx.fillRect(x + off + 2, y + 2, 44, 28);
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createIceBlockTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256; c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 4;
+            for (let y = 0; y < 256; y += 32) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+                const offset = (y / 32) % 2 === 0 ? 0 : 32;
+                for (let x = offset; x < 256; x += 64) {
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke();
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 2);
+            return tex;
+        }
+
+        function getTerrainHeight(x, z) {
+            const dist = Math.sqrt(x * x + z * z);
+            if (dist < 16) return 0;
+            // Donmuş göl bölgesi düz
+            const lakeDist = Math.hypot(x - 18, z + 16);
+            if (lakeDist < 9.5) return -0.08;
+            const factor = Math.min(1, (dist - 16) / 24);
+            const hills = Math.sin(x * 0.08) * Math.cos(z * 0.08) * 3.0 + Math.sin(x * 0.17 + z * 0.14) * 0.8;
+            return hills * factor;
+        }
+
+        // --- 3D SAHNE KURULUMU ---
+        function init3D() {
+            const canvas = document.getElementById('gameCanvas');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x88c4ea);
+            scene.fog = new THREE.FogExp2(0x96cef2, 0.012);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 250);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.08;
+
+            hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x3b82f6, 0.72);
+            scene.add(hemiLight);
+
+            sunLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+            sunLight.position.set(38, 58, 32);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 5;
+            sunLight.shadow.camera.far = 160;
+            const d = 62;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            buildTerrainAndFrozenLake();
+            buildSkyAndAurora();
+            buildCampfire();
+            buildMilestoneStructures();
+            buildNewHouses();
+            buildPlayer();
+            populateWorldAndEnemies();
+            createSnowSystem();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function buildTerrainAndFrozenLake() {
+            const snowTex = createSnowTexture();
+            const geo = new THREE.PlaneGeometry(180, 180, 110, 110);
+            geo.rotateX(-Math.PI / 2);
+
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const z = pos.getZ(i);
+                pos.setY(i, getTerrainHeight(x, z));
+            }
+            geo.computeVertexNormals();
+
+            const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+                map: snowTex,
+                roughness: 0.76,
+                metalness: 0.08
+            }));
+            terrain.receiveShadow = true;
+            scene.add(terrain);
+
+            // Donmuş Buzul Gölü & Balık Deliği
+            const lakeGroup = new THREE.Group();
+            lakeGroup.position.set(18, -0.04, -16);
+            const lakeDisk = new THREE.Mesh(
+                new THREE.CircleGeometry(8.5, 32),
+                new THREE.MeshStandardMaterial({
+                    color: 0x38bdf8,
+                    emissive: 0x0369a1,
+                    emissiveIntensity: 0.18,
+                    roughness: 0.12,
+                    metalness: 0.35
+                })
+            );
+            lakeDisk.rotation.x = -Math.PI / 2;
+            lakeDisk.receiveShadow = true;
+            lakeGroup.add(lakeDisk);
+
+            const fishHole = new THREE.Mesh(
+                new THREE.CircleGeometry(1.3, 20),
+                new THREE.MeshBasicMaterial({ color: 0x082f49 })
+            );
+            fishHole.rotation.x = -Math.PI / 2;
+            fishHole.position.y = 0.02;
+            lakeGroup.add(fishHole);
+
+            scene.add(lakeGroup);
+            interactables.push({ mesh: lakeGroup, type: 'fish', label: 'Donmuş Göl Balık Deliği', icon: '🎣', active: true });
+
+            // Çevre Buzul Dağları
+            const iceMountainMat = new THREE.MeshStandardMaterial({
+                color: 0xdbeafe,
+                emissive: 0x1e3a8a,
+                emissiveIntensity: 0.08,
+                roughness: 0.25,
+                metalness: 0.15,
+                flatShading: true
+            });
+            for (let i = 0; i < 32; i++) {
+                const a = (i / 32) * Math.PI * 2;
+                const dist = 72 + (i % 3) * 6;
+                const h = 16 + (i % 5) * 4.5;
+                const r = 12 + (i % 4) * 3;
+                const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), iceMountainMat);
+                m.position.set(Math.cos(a) * dist, h / 2 - 2, Math.sin(a) * dist);
+                m.rotation.y = Math.random() * Math.PI;
+                m.castShadow = true;
+                m.receiveShadow = true;
+                scene.add(m);
+            }
+        }
+
+        function buildSkyAndAurora() {
+            const starGeo = new THREE.BufferGeometry();
+            const starCount = 1000;
+            const starPos = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount * 3; i += 3) {
+                const r = 135 + Math.random() * 45;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI * 0.48;
+                starPos[i] = r * Math.sin(phi) * Math.cos(theta);
+                starPos[i + 1] = r * Math.cos(phi) + 10;
+                starPos[i + 2] = r * Math.sin(phi) * Math.sin(theta);
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            starField = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.75, transparent: true, opacity: 0.0 }));
+            scene.add(starField);
+
+            const auroraColors = [0x34d399, 0x22d3ee, 0xc084fc];
+            for (let i = 0; i < 3; i++) {
+                const aGeo = new THREE.PlaneGeometry(120, 24, 32, 4);
+                const aMat = new THREE.MeshBasicMaterial({
+                    color: auroraColors[i],
+                    transparent: true,
+                    opacity: 0.16,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                const mesh = new THREE.Mesh(aGeo, aMat);
+                mesh.position.set((i - 1) * 30, 48 + i * 4, -80 - i * 10);
+                mesh.rotation.y = (i - 1) * 0.25;
+                scene.add(mesh);
+                auroraMeshes.push({ mesh, phase: i * 1.7 });
+            }
+        }
+
+        function buildCampfire() {
+            campfireGroup = new THREE.Group();
+            campfireGroup.position.set(0, 0, 0);
+
+            const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 });
+            for (let i = 0; i < 12; i++) {
+                const a = (i / 12) * Math.PI * 2;
+                const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), stoneMat);
+                stone.position.set(Math.cos(a) * 1.35, 0.2, Math.sin(a) * 1.35);
+                stone.castShadow = true;
+                stone.receiveShadow = true;
+                campfireGroup.add(stone);
+            }
+
+            const logMat = new THREE.MeshStandardMaterial({ map: createBarkTexture(), roughness: 0.85 });
+            for (let i = 0; i < 4; i++) {
+                const log = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.9, 7), logMat);
+                log.position.y = 0.25;
+                log.rotation.z = Math.PI / 3;
+                log.rotation.y = (i / 4) * Math.PI * 2;
+                log.castShadow = true;
+                campfireGroup.add(log);
+            }
+
+            const auraGeo = new THREE.RingGeometry(4.9, 5.15, 36);
+            auraGeo.rotateX(-Math.PI / 2);
+            fireAuraRing = new THREE.Mesh(
+                auraGeo,
+                new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+            );
+            fireAuraRing.position.y = 0.04;
+            campfireGroup.add(fireAuraRing);
+
+            const flameGeo = new THREE.ConeGeometry(0.34, 0.9, 6);
+            for (let i = 0; i < 12; i++) {
+                const mat = new THREE.MeshBasicMaterial({
+                    color: i % 2 === 0 ? 0xff6b00 : 0xfacc15,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                const p = new THREE.Mesh(flameGeo, mat);
+                p.userData = {
+                    offset: Math.random() * Math.PI * 2,
+                    speed: 2.5 + Math.random() * 2,
+                    radius: Math.random() * 0.32
+                };
+                campfireGroup.add(p);
+                fireParticles.push(p);
+            }
+
+            const sparkGeo = new THREE.SphereGeometry(0.055, 4, 4);
+            for (let i = 0; i < 16; i++) {
+                const sp = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+                sp.userData = { offset: Math.random() * 5, speed: 1.8 + Math.random() * 1.5, angle: Math.random() * Math.PI * 2 };
+                campfireGroup.add(sp);
+                sparkParticles.push(sp);
+            }
+
+            fireLight = new THREE.PointLight(0xff7b00, 2.7, 22);
+            fireLight.position.set(0, 1.7, 0);
+            fireLight.castShadow = true;
+            campfireGroup.add(fireLight);
+
+            scene.add(campfireGroup);
+        }
+
+        function syncFireVisuals() {
+            const f = GameState.fires.find(x => x.id === GameState.activeFireId) || GameState.fires[0];
+            fireParticles.forEach((p, i) => {
+                p.material.color.setHex(i % 2 === 0 ? f.color1 : f.color2);
+            });
+            sparkParticles.forEach(sp => sp.material.color.setHex(f.color2));
+            if (fireLight) {
+                fireLight.color.setHex(f.lightColor);
+                fireLight.distance = 18 + f.warmRadius * 1.3;
+            }
+            if (fireAuraRing) {
+                fireAuraRing.material.color.setHex(f.lightColor);
+                const scale = f.warmRadius / 5.2;
+                fireAuraRing.scale.set(scale, scale, 1);
+            }
+            document.getElementById('activeFireBadge').innerText = `${f.icon} ${f.name}`;
+        }
+
+        function buildMilestoneStructures() {
+            const iceTex = createIceBlockTexture();
+
+            // 1. KEŞİF ÇADIRI (3. Doğru Soru)
+            tentGroup = new THREE.Group();
+            tentGroup.position.set(-6.0, 0, -5.0);
+            tentGroup.rotation.y = Math.PI / 4;
+            const tentMesh = new THREE.Mesh(
+                new THREE.ConeGeometry(2.7, 2.9, 4),
+                new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.72 })
+            );
+            tentMesh.position.y = 1.45;
+            tentMesh.rotation.y = Math.PI / 4;
+            tentMesh.castShadow = true;
+            tentMesh.receiveShadow = true;
+            tentGroup.add(tentMesh);
+            tentGroup.visible = false;
+            scene.add(tentGroup);
+
+            // 2. BUZUL İGLOSU (6. Doğru Soru)
+            iglooGroup = new THREE.Group();
+            iglooGroup.position.set(6.5, 0, -5.0);
+            iglooGroup.rotation.y = -Math.PI / 4;
+            const iglooMat = new THREE.MeshStandardMaterial({
+                map: iceTex,
+                color: 0xe0f2fe,
+                roughness: 0.35,
+                metalness: 0.12
+            });
+            const dome = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), iglooMat);
+            dome.castShadow = true;
+            dome.receiveShadow = true;
+            iglooGroup.add(dome);
+
+            const tunnelGeo = new THREE.CylinderGeometry(1.15, 1.15, 2.2, 12, 1, false, 0, Math.PI);
+            tunnelGeo.rotateZ(Math.PI / 2);
+            tunnelGeo.rotateY(Math.PI / 2);
+            const tunnel = new THREE.Mesh(tunnelGeo, iglooMat);
+            tunnel.position.set(0, 0, 2.9);
+            tunnel.castShadow = true;
+            iglooGroup.add(tunnel);
+
+            const iglooLight = new THREE.PointLight(0x38bdf8, 1.5, 9);
+            iglooLight.position.set(0, 1.4, 0);
+            iglooGroup.add(iglooLight);
+
+            iglooGroup.visible = false;
+            scene.add(iglooGroup);
+
+            // 3. KURTULUŞ SİNYAL KULESİ (10. Doğru Soru)
+            beaconGroup = new THREE.Group();
+            beaconGroup.position.set(0, 0, -10.5);
+            const towerBase = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.85, 1.5, 5.2, 6),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.25 })
+            );
+            towerBase.position.y = 2.6;
+            towerBase.castShadow = true;
+            beaconGroup.add(towerBase);
+
+            const crystal = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.95, 0),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            crystal.position.y = 6.0;
+            beaconGroup.add(crystal);
+
+            const beam = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.35, 0.35, 75, 12),
+                new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.45 })
+            );
+            beam.position.y = 42;
+            beaconGroup.add(beam);
+
+            beaconGroup.visible = false;
+            scene.add(beaconGroup);
+        }
+
+        function buildNewHouses() {
+            const logWallMat = new THREE.MeshStandardMaterial({ map: createLogWallTexture(), roughness: 0.85 });
+            const stoneWallMat = new THREE.MeshStandardMaterial({ map: createStoneWallTexture(), roughness: 0.88 });
+            const roofMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 });
+            const snowRoofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+            const warmWindowMat = new THREE.MeshStandardMaterial({
+                color: 0xfef08a,
+                emissive: 0xf59e0b,
+                emissiveIntensity: 1.25
+            });
+
+            function addChimneySmoke(parentGroup, x, y, z) {
+                for (let i = 0; i < 6; i++) {
+                    const puff = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.24, 6, 6),
+                        new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 })
+                    );
+                    puff.position.set(x, y, z);
+                    parentGroup.add(puff);
+                    smokeParticles.push({ mesh: puff, origin: new THREE.Vector3(x, y, z), phase: i * 0.9, parent: parentGroup });
+                }
+            }
+
+            // 1. AHŞAP AVCI KULÜBESİ
+            const cabin = new THREE.Group();
+            cabin.position.set(-11.5, 0, 3.5);
+            cabin.rotation.y = Math.PI / 3;
+            const cBase = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.6, 3.4), logWallMat);
+            cBase.position.y = 1.3; cBase.castShadow = true; cBase.receiveShadow = true;
+            cabin.add(cBase);
+
+            const cRoof = new THREE.Mesh(new THREE.ConeGeometry(3.1, 1.8, 4), roofMat);
+            cRoof.position.y = 3.5; cRoof.rotation.y = Math.PI / 4; cRoof.castShadow = true;
+            cabin.add(cRoof);
+
+            const cChimney = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.6, 0.55), stoneWallMat);
+            cChimney.position.set(0.9, 3.7, -0.6); cChimney.castShadow = true;
+            cabin.add(cChimney);
+            addChimneySmoke(cabin, 0.9, 4.6, -0.6);
+
+            const cWin = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 3.5), warmWindowMat);
+            cWin.position.set(0, 1.4, 0);
+            cabin.add(cWin);
+
+            const cLight = new THREE.PointLight(0xffaa33, 1.8, 12);
+            cLight.position.set(0, 2, 2.2);
+            cabin.add(cLight);
+            cabin.visible = false;
+            scene.add(cabin);
+            houseMeshes.cabin = cabin;
+
+            // 2. ŞÖMİNELİ TAŞ EV
+            const stoneHouse = new THREE.Group();
+            stoneHouse.position.set(11.5, 0, 3.5);
+            stoneHouse.rotation.y = -Math.PI / 3;
+            const sBase = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.2, 4.2), stoneWallMat);
+            sBase.position.y = 1.6; sBase.castShadow = true; sBase.receiveShadow = true;
+            stoneHouse.add(sBase);
+
+            const sRoof = new THREE.Mesh(new THREE.ConeGeometry(3.9, 2.1, 4), snowRoofMat);
+            sRoof.position.y = 4.2; sRoof.rotation.y = Math.PI / 4; sRoof.castShadow = true;
+            stoneHouse.add(sRoof);
+
+            const sChimney = new THREE.Mesh(new THREE.BoxGeometry(0.7, 2.2, 0.7), stoneWallMat);
+            sChimney.position.set(1.3, 4.3, -0.8); sChimney.castShadow = true;
+            stoneHouse.add(sChimney);
+            addChimneySmoke(stoneHouse, 1.3, 5.5, -0.8);
+
+            const sWin1 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 4.3), warmWindowMat);
+            sWin1.position.set(-1.0, 1.7, 0);
+            const sWin2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 4.3), warmWindowMat);
+            sWin2.position.set(1.0, 1.7, 0);
+            stoneHouse.add(sWin1, sWin2);
+
+            const sLight = new THREE.PointLight(0xff8800, 2.2, 14);
+            sLight.position.set(0, 2.2, 2.5);
+            stoneHouse.add(sLight);
+            stoneHouse.visible = false;
+            scene.add(stoneHouse);
+            houseMeshes.stoneHouse = stoneHouse;
+
+            // 3. CAM TAVANLI BUZUL GÖZLEMEVİ (Yeni Ev!)
+            const obs = new THREE.Group();
+            obs.position.set(-9.5, 0, 12.5);
+            obs.rotation.y = Math.PI * 0.75;
+            const obsBase = new THREE.Mesh(
+                new THREE.CylinderGeometry(2.7, 3.0, 2.6, 12),
+                stoneWallMat
+            );
+            obsBase.position.y = 1.3; obsBase.castShadow = true; obsBase.receiveShadow = true;
+            obs.add(obsBase);
+
+            const glassDome = new THREE.Mesh(
+                new THREE.SphereGeometry(2.6, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+                new THREE.MeshStandardMaterial({
+                    color: 0x7dd3fc,
+                    emissive: 0x0284c7,
+                    emissiveIntensity: 0.35,
+                    roughness: 0.1,
+                    metalness: 0.2,
+                    transparent: true,
+                    opacity: 0.72
+                })
+            );
+            glassDome.position.y = 2.6;
+            obs.add(glassDome);
+
+            const telescope = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.22, 0.35, 2.4, 8),
+                new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 })
+            );
+            telescope.position.set(0.3, 3.4, 0.4);
+            telescope.rotation.x = Math.PI / 4;
+            obs.add(telescope);
+
+            const obsLight = new THREE.PointLight(0x38bdf8, 2.4, 16);
+            obsLight.position.set(0, 3.0, 0);
+            obs.add(obsLight);
+            obs.visible = false;
+            scene.add(obs);
+            houseMeshes.observatory = obs;
+
+            // 4. KRALİYET KUZEY KALESİ (Yeni Ev!)
+            const fortress = new THREE.Group();
+            fortress.position.set(9.5, 0, 13.0);
+            fortress.rotation.y = -Math.PI * 0.75;
+
+            const keep = new THREE.Mesh(
+                new THREE.BoxGeometry(6.4, 4.2, 4.8),
+                new THREE.MeshStandardMaterial({ map: createIceBlockTexture(), color: 0xe0f2fe, roughness: 0.3 })
+            );
+            keep.position.y = 2.1; keep.castShadow = true; keep.receiveShadow = true;
+            fortress.add(keep);
+
+            const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.2, 4), snowRoofMat);
+            keepRoof.position.y = 5.3; keepRoof.rotation.y = Math.PI / 4; keepRoof.castShadow = true;
+            fortress.add(keepRoof);
+
+            // İki Yan Kale Burcu
+            [-3.4, 3.4].forEach(tx => {
+                const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 5.2, 10), stoneWallMat);
+                turret.position.set(tx, 2.6, 1.8); turret.castShadow = true;
+                fortress.add(turret);
+
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(1.25, 1.6, 10), roofMat);
+                cap.position.set(tx, 6.0, 1.8); cap.castShadow = true;
+                fortress.add(cap);
+            });
+
+            const fWin = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.1, 4.9), warmWindowMat);
+            fWin.position.set(0, 2.2, 0);
+            fortress.add(fWin);
+
+            const fLight = new THREE.PointLight(0xfbbf24, 3.0, 22);
+            fLight.position.set(0, 3.5, 3.5);
+            fortress.add(fLight);
+            fortress.visible = false;
+            scene.add(fortress);
+            houseMeshes.fortress = fortress;
+        }
+
+        function buildPlayer() {
+            playerGroup = new THREE.Group();
+            playerGroup.position.set(0, 0, 4);
+
+            const baseJacketMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.7 });
+            const furMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfdba74, roughness: 0.6 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.95, 0.45), baseJacketMat);
+            torso.position.y = 1.15;
+            torso.castShadow = true;
+            playerGroup.add(torso);
+
+            // 1. Kutup Kaşifi Parkası (Turuncu)
+            const parkaMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.84, 1.02, 0.52),
+                new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.82 })
+            );
+            parkaMesh.position.y = 1.15;
+            parkaMesh.visible = false;
+            playerGroup.add(parkaMesh);
+            playerGear.explorerParka = parkaMesh;
+
+            // 2. Ejderha Pulu Kürk Mont (Kızıl & Altın)
+            const dragonCoatGroup = new THREE.Group();
+            const dCoat = new THREE.Mesh(
+                new THREE.BoxGeometry(0.88, 1.06, 0.56),
+                new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.78 })
+            );
+            dCoat.position.y = 1.15;
+            dragonCoatGroup.add(dCoat);
+            const goldTrim = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 1.07, 0.58),
+                new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.3 })
+            );
+            goldTrim.position.y = 1.15;
+            dragonCoatGroup.add(goldTrim);
+            dragonCoatGroup.visible = false;
+            playerGroup.add(dragonCoatGroup);
+            playerGear.dragonFurCoat = dragonCoatGroup;
+
+            // 3. Efsanevi Kuzey Işığı Zırhı (Parlayan Kristal Omuzluk & Göğüslük)
+            const auroraGroup = new THREE.Group();
+            const chestPlate = new THREE.Mesh(
+                new THREE.BoxGeometry(0.94, 0.88, 0.62),
+                new THREE.MeshStandardMaterial({
+                    color: 0x22d3ee,
+                    emissive: 0x0891b2,
+                    emissiveIntensity: 0.55,
+                    roughness: 0.15,
+                    metalness: 0.45
+                })
+            );
+            chestPlate.position.y = 1.22;
+            auroraGroup.add(chestPlate);
+
+            [-0.55, 0.55].forEach(sx => {
+                const pauldron = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.26, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669, emissiveIntensity: 0.5 })
+                );
+                pauldron.position.set(sx, 1.56, 0);
+                auroraGroup.add(pauldron);
+            });
+            auroraGroup.visible = false;
+            playerGroup.add(auroraGroup);
+            playerGear.auroraArmor = auroraGroup;
+
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.2, 10), furMat);
+            collar.position.y = 1.65;
+            playerGroup.add(collar);
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), skinMat);
+            head.position.y = 1.92;
+            head.castShadow = true;
+            playerGroup.add(head);
+
+            const hat = new THREE.Mesh(
+                new THREE.SphereGeometry(0.31, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6),
+                new THREE.MeshStandardMaterial({ color: 0xe11d48 })
+            );
+            hat.position.y = 1.96;
+            hat.visible = false;
+            playerGroup.add(hat);
+            playerGear.hat = hat;
+
+            const armGeo = new THREE.BoxGeometry(0.22, 0.75, 0.22);
+            playerLimbs.leftArm = new THREE.Mesh(armGeo, baseJacketMat);
+            playerLimbs.leftArm.position.set(-0.5, 1.15, 0);
+            playerLimbs.leftArm.castShadow = true;
+            playerGroup.add(playerLimbs.leftArm);
+
+            playerLimbs.rightArm = new THREE.Mesh(armGeo, baseJacketMat);
+            playerLimbs.rightArm.position.set(0.5, 1.15, 0);
+            playerLimbs.rightArm.castShadow = true;
+            playerGroup.add(playerLimbs.rightArm);
+
+            const gloveMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.8 });
+            const gloveL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.24, 0.25), gloveMat);
+            gloveL.position.y = -0.32; gloveL.visible = false;
+            playerLimbs.leftArm.add(gloveL);
+
+            const gloveR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.24, 0.25), gloveMat);
+            gloveR.position.y = -0.32; gloveR.visible = false;
+            playerLimbs.rightArm.add(gloveR);
+            playerGear.gloves = [gloveL, gloveR];
+
+            const legGeo = new THREE.BoxGeometry(0.25, 0.75, 0.25);
+            playerLimbs.leftLeg = new THREE.Mesh(legGeo, pantsMat);
+            playerLimbs.leftLeg.position.set(-0.2, 0.38, 0);
+            playerLimbs.leftLeg.castShadow = true;
+            playerGroup.add(playerLimbs.leftLeg);
+
+            playerLimbs.rightLeg = new THREE.Mesh(legGeo, pantsMat);
+            playerLimbs.rightLeg.position.set(0.2, 0.38, 0);
+            playerLimbs.rightLeg.castShadow = true;
+            playerGroup.add(playerLimbs.rightLeg);
+
+            const bootMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
+            const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.36), bootMat);
+            bootL.position.set(0, -0.24, 0.04); bootL.visible = false;
+            playerLimbs.leftLeg.add(bootL);
+
+            const bootR = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.36), bootMat);
+            bootR.position.set(0, -0.24, 0.04); bootR.visible = false;
+            playerLimbs.rightLeg.add(bootR);
+            playerGear.boots = [bootL, bootR];
+
+            // Sol Elde 3D Yay
+            const bowGroup = new THREE.Group();
+            const bowArc = new THREE.Mesh(
+                new THREE.TorusGeometry(0.45, 0.035, 6, 14, Math.PI),
+                new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.55 })
+            );
+            bowArc.rotation.z = -Math.PI / 2;
+            bowGroup.add(bowArc);
+            const bowString = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.01, 0.01, 0.9, 4),
+                new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+            );
+            bowGroup.add(bowString);
+            bowGroup.position.set(0, -0.25, 0.3);
+            playerLimbs.leftArm.add(bowGroup);
+
+            // Sağ Elde Alev Asası / Meşale
+            torchMesh = new THREE.Group();
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.75, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+            stick.rotation.x = Math.PI / 3;
+            torchMesh.add(stick);
+
+            torchFlame = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: 0xff8800 }));
+            torchFlame.position.set(0, 0.22, 0.38);
+            torchMesh.add(torchFlame);
+
+            torchLight = new THREE.PointLight(0xff7700, 2.2, 16);
+            torchLight.position.set(0, 0.3, 0.4);
+            torchMesh.add(torchLight);
+
+            torchMesh.position.set(0, -0.3, 0.25);
+            torchMesh.visible = false;
+            playerLimbs.rightArm.add(torchMesh);
+
+            scene.add(playerGroup);
+        }
+
+        function syncPlayerGearVisuals() {
+            const hasGlovesHat = GameState.clothes.find(c => c.id === 'glovesHat').owned;
+            const hasBoots = GameState.clothes.find(c => c.id === 'boots').owned;
+            const hasParka = GameState.clothes.find(c => c.id === 'explorerParka').owned;
+            const hasDragon = GameState.clothes.find(c => c.id === 'dragonFurCoat').owned;
+            const hasAurora = GameState.clothes.find(c => c.id === 'auroraArmor').owned;
+
+            playerGear.hat.visible = hasGlovesHat;
+            playerGear.gloves.forEach(g => g.visible = hasGlovesHat);
+            playerGear.boots.forEach(b => b.visible = hasBoots);
+
+            // En yüksek seviye mont/zırh gövdede öncelikli görünür
+            playerGear.explorerParka.visible = hasParka && !hasDragon;
+            playerGear.dragonFurCoat.visible = hasDragon;
+            playerGear.auroraArmor.visible = hasAurora;
+        }
+
+        function populateWorldAndEnemies() {
+            const trunkMat = new THREE.MeshStandardMaterial({ map: createBarkTexture(), roughness: 0.9 });
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x0f4c3a, roughness: 0.78 });
+            const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
+            const iceCrystalMat = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                emissive: 0x0369a1,
+                emissiveIntensity: 0.25,
+                roughness: 0.15,
+                metalness: 0.15,
+                transparent: true,
+                opacity: 0.88
+            });
+
+            // 1. Karlı Çam Ağaçları
+            for (let i = 0; i < 34; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const dist = 15 + Math.random() * 42;
+                const x = Math.cos(a) * dist;
+                const z = Math.sin(a) * dist;
+                if (Math.hypot(x - 18, z + 16) < 10) continue; // Gölün üstüne dikme
+                const y = getTerrainHeight(x, z);
+
+                const tree = new THREE.Group();
+                tree.position.set(x, y, z);
+
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.38, 1.8, 7), trunkMat);
+                trunk.position.y = 0.9; trunk.castShadow = true;
+                tree.add(trunk);
+
+                for (let layer = 0; layer < 3; layer++) {
+                    const r = 1.65 - layer * 0.35;
+                    const h = 2.1 - layer * 0.2;
+                    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), leafMat);
+                    cone.position.y = 2.1 + layer * 1.1; cone.castShadow = true;
+                    tree.add(cone);
+
+                    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.75, h * 0.45, 7), snowCapMat);
+                    cap.position.y = 2.55 + layer * 1.1;
+                    tree.add(cap);
+                }
+                scene.add(tree);
+                interactables.push({ mesh: tree, type: 'wood', label: 'Çam Ağacı (Odun)', icon: '🪵', active: true });
+            }
+
+            // 2. Buzul Kristalleri
+            for (let i = 0; i < 22; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const dist = 13 + Math.random() * 44;
+                const x = Math.cos(a) * dist;
+                const z = Math.sin(a) * dist;
+                const y = getTerrainHeight(x, z);
+
+                const iceGroup = new THREE.Group();
+                iceGroup.position.set(x, y, z);
+
+                const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), iceCrystalMat);
+                crystal.scale.set(0.9, 1.65, 0.9);
+                crystal.position.y = 1.05; crystal.castShadow = true;
+                iceGroup.add(crystal);
+
+                scene.add(iceGroup);
+                interactables.push({ mesh: iceGroup, type: 'ice', label: 'Buzul Kristali (Buz)', icon: '🧊', active: true });
+            }
+
+            // 3. YENİ DÜŞMANLAR (4 Farklı Tür)
+            // A) 2 Kutup Ayısı
+            spawnEnemy('bear', 26, 12);
+            spawnEnemy('bear', -28, -14);
+            // B) 2 Buzul Kurdu (Hızlı Sürü Avcısı)
+            spawnEnemy('wolf', -22, 22);
+            spawnEnemy('wolf', 24, 24);
+            // C) 1 Kar Golemi / Yeti (Dev Buz Devi)
+            spawnEnemy('golem', 0, -38);
+            // D) 2 Gölge Buz Ruhu (Gece Aktif, Isı Emer)
+            spawnEnemy('wraith', -32, 0);
+            spawnEnemy('wraith', 34, 4);
+        }
+
+        function spawnEnemy(type, x, z) {
+            let mesh, hp, speed, damage, woodLoot, iceLoot, label;
+
+            if (type === 'bear') {
+                mesh = createPolarBearMesh();
+                hp = 3; speed = 2.4; damage = 18; woodLoot = 30; iceLoot = 20; label = 'Kutup Ayısı';
+            } else if (type === 'wolf') {
+                mesh = createFrostWolfMesh();
+                hp = 2; speed = 3.7; damage = 12; woodLoot = 20; iceLoot = 18; label = 'Buzul Kurdu';
+            } else if (type === 'golem') {
+                mesh = createIceGolemMesh();
+                hp = 6; speed = 1.65; damage = 28; woodLoot = 60; iceLoot = 50; label = 'Kar Golemi (Yeti)';
+            } else {
+                mesh = createFrostWraithMesh();
+                hp = 2; speed = 2.9; damage = 14; woodLoot = 25; iceLoot = 30; label = 'Gölge Buz Ruhu';
+            }
+
+            mesh.position.set(x, getTerrainHeight(x, z), z);
+            scene.add(mesh);
+
+            enemies.push({
+                type,
+                label,
+                mesh,
+                hp,
+                maxHp: hp,
+                homeX: x,
+                homeZ: z,
+                wanderAngle: Math.random() * Math.PI * 2,
+                speed,
+                damage,
+                woodLoot,
+                iceLoot,
+                cooldown: 0,
+                walkPhase: Math.random() * 5
+            });
+        }
+
+        function createPolarBearMesh() {
+            const g = new THREE.Group();
+            const furMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+            const noseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 2.2), furMat);
+            body.position.y = 1.05; body.castShadow = true;
+            g.add(body);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.8, 0.95), furMat);
+            head.position.set(0, 1.45, 1.35); head.castShadow = true;
+            g.add(head);
+
+            const nose = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.3), noseMat);
+            nose.position.set(0, 1.38, 1.88);
+            g.add(nose);
+
+            const legs = [];
+            const legGeo = new THREE.BoxGeometry(0.36, 0.8, 0.36);
+            [[-0.42, 0.4, 0.7], [0.42, 0.4, 0.7], [-0.42, 0.4, -0.7], [0.42, 0.4, -0.7]].forEach(p => {
+                const leg = new THREE.Mesh(legGeo, furMat);
+                leg.position.set(...p); leg.castShadow = true;
+                g.add(leg);
+                legs.push(leg);
+            });
+            g.userData.legs = legs;
+            return g;
+        }
+
+        function createFrostWolfMesh() {
+            const g = new THREE.Group();
+            const wolfMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.7, 1.55), wolfMat);
+            body.position.y = 0.75; body.castShadow = true;
+            g.add(body);
+
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.7), wolfMat);
+            head.position.set(0, 1.05, 0.95); head.castShadow = true;
+            g.add(head);
+
+            [-0.14, 0.14].forEach(ex => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), eyeMat);
+                eye.position.set(ex, 1.12, 1.31);
+                g.add(eye);
+            });
+
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.75), wolfMat);
+            tail.position.set(0, 0.85, -1.0); tail.rotation.x = -0.4;
+            g.add(tail);
+
+            const legs = [];
+            const legGeo = new THREE.BoxGeometry(0.2, 0.55, 0.2);
+            [[-0.24, 0.28, 0.52], [0.24, 0.28, 0.52], [-0.24, 0.28, -0.52], [0.24, 0.28, -0.52]].forEach(p => {
+                const leg = new THREE.Mesh(legGeo, wolfMat);
+                leg.position.set(...p); leg.castShadow = true;
+                g.add(leg);
+                legs.push(leg);
+            });
+            g.userData.legs = legs;
+            return g;
+        }
+
+        function createIceGolemMesh() {
+            const g = new THREE.Group();
+            const stoneIceMat = new THREE.MeshStandardMaterial({
+                color: 0xcbd5e1,
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.22,
+                roughness: 0.4,
+                metalness: 0.2
+            });
+            const crystalMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+            const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 0), stoneIceMat);
+            torso.position.y = 2.1; torso.castShadow = true;
+            g.add(torso);
+
+            const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), stoneIceMat);
+            head.position.set(0, 3.65, 0.2); head.castShadow = true;
+            g.add(head);
+
+            const spike = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.2, 5), crystalMat);
+            spike.position.set(0, 4.4, 0);
+            g.add(spike);
+
+            const legs = [];
+            const armLegGeo = new THREE.BoxGeometry(0.55, 1.4, 0.55);
+            [[-0.75, 0.7, 0], [0.75, 0.7, 0], [-1.55, 1.9, 0.2], [1.55, 1.9, 0.2]].forEach(p => {
+                const limb = new THREE.Mesh(armLegGeo, stoneIceMat);
+                limb.position.set(...p); limb.castShadow = true;
+                g.add(limb);
+                legs.push(limb);
+            });
+            g.userData.legs = legs;
+            return g;
+        }
+
+        function createFrostWraithMesh() {
+            const g = new THREE.Group();
+            const wraithMat = new THREE.MeshStandardMaterial({
+                color: 0xa855f7,
+                emissive: 0x6b21a8,
+                emissiveIntensity: 0.75,
+                transparent: true,
+                opacity: 0.78
+            });
+            const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.3, 8), wraithMat);
+            cloak.position.y = 1.65;
+            g.add(cloak);
+
+            const hood = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), wraithMat);
+            hood.position.y = 2.75;
+            g.add(hood);
+
+            [-0.14, 0.14].forEach(ex => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+                eye.position.set(ex, 2.78, 0.38);
+                g.add(eye);
+            });
+            return g;
+        }
+
+        function createSnowSystem() {
+            const count = 2200;
+            snowGeo = new THREE.BufferGeometry();
+            const pos = new Float32Array(count * 3);
+            for (let i = 0; i < count * 3; i += 3) {
+                pos[i] = (Math.random() - 0.5) * 125;
+                pos[i + 1] = Math.random() * 36;
+                pos[i + 2] = (Math.random() - 0.5) * 125;
+            }
+            snowGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            snowSystem = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.28, transparent: true, opacity: 0.85 }));
+            scene.add(snowSystem);
+        }
+
+        // --- KONTROLLER (PC + MOBİL) ---
+        function setupControls() {
+            window.addEventListener('keydown', (e) => {
+                const k = e.key.toLowerCase();
+                if (e.code in keys) keys[e.code] = true;
+                if (k in keys) keys[k] = true;
+
+                if (!GameState.isPlaying && (e.code === 'Enter' || e.code === 'Space')) {
+                    e.preventDefault();
+                    startGame();
+                    return;
+                }
+                if (!GameState.isPlaying || GameState.isModalOpen) return;
+
+                if (e.code === 'Space' || k === 'e') {
+                    e.preventDefault();
+                    triggerInteraction();
+                }
+                if (k === 'f') toggleTorch();
+                if (k === 'r') shootArrow();
+            });
+
+            window.addEventListener('keyup', (e) => {
+                const k = e.key.toLowerCase();
+                if (e.code in keys) keys[e.code] = false;
+                if (k in keys) keys[k] = false;
+            });
+
+            const canvas = document.getElementById('gameCanvas');
+            canvas.addEventListener('contextmenu', e => e.preventDefault());
+            canvas.addEventListener('mousedown', (e) => {
+                if (!GameState.isPlaying || GameState.isModalOpen) return;
+                if (e.button === 0) {
+                    shootArrow();
+                } else if (e.button === 2) {
+                    isDraggingCam = true;
+                    prevPointer = { x: e.clientX, y: e.clientY };
+                }
+            });
+            window.addEventListener('mouseup', () => { isDraggingCam = false; });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingCam || GameState.isModalOpen) return;
+                cameraYaw -= (e.clientX - prevPointer.x) * 0.006;
+                cameraPitch = Math.max(0.15, Math.min(1.15, cameraPitch + (e.clientY - prevPointer.y) * 0.005));
+                prevPointer = { x: e.clientX, y: e.clientY };
+            });
+
+            // Dokunmatik Kamera
+            let camTouchId = null;
+            canvas.addEventListener('touchstart', (e) => {
+                for (let t of e.changedTouches) {
+                    if (t.clientX > window.innerWidth * 0.35 && camTouchId === null) {
+                        camTouchId = t.identifier;
+                        prevPointer = { x: t.clientX, y: t.clientY };
+                    }
+                }
+            }, { passive: true });
+            canvas.addEventListener('touchmove', (e) => {
+                for (let t of e.changedTouches) {
+                    if (t.identifier === camTouchId && !GameState.isModalOpen) {
+                        cameraYaw -= (t.clientX - prevPointer.x) * 0.008;
+                        cameraPitch = Math.max(0.15, Math.min(1.15, cameraPitch + (t.clientY - prevPointer.y) * 0.006));
+                        prevPointer = { x: t.clientX, y: t.clientY };
+                    }
+                }
+            }, { passive: true });
+            canvas.addEventListener('touchend', (e) => {
+                for (let t of e.changedTouches) {
+                    if (t.identifier === camTouchId) camTouchId = null;
+                }
+            });
+
+            // Mobil D-Pad Kontrolleri
+            document.querySelectorAll('.dpad-btn').forEach(btn => {
+                const dir = btn.dataset.dir;
+                const setDir = (val) => {
+                    if (dir === 'up') dpadVec.y = val ? -1 : 0;
+                    if (dir === 'down') dpadVec.y = val ? 1 : 0;
+                    if (dir === 'left') dpadVec.x = val ? -1 : 0;
+                    if (dir === 'right') dpadVec.x = val ? 1 : 0;
+                };
+                btn.addEventListener('touchstart', (e) => { e.preventDefault(); setDir(true); });
+                btn.addEventListener('touchend', (e) => { e.preventDefault(); setDir(false); });
+                btn.addEventListener('touchcancel', () => setDir(false));
+            });
+
+            // UI Butonları
+            document.getElementById('btnStartGame').addEventListener('click', startGame);
+            document.getElementById('btnInteractCenter').addEventListener('click', triggerInteraction);
+            document.getElementById('btnMobileAction').addEventListener('click', triggerInteraction);
+            document.getElementById('btnMobileShoot').addEventListener('click', shootArrow);
+            document.getElementById('btnMobileTorch').addEventListener('click', toggleTorch);
+            document.getElementById('btnShootBowHud').addEventListener('click', shootArrow);
+            document.getElementById('btnToggleTorch').addEventListener('click', toggleTorch);
+
+            document.getElementById('btnOpenHouses').addEventListener('click', openHousesModal);
+            document.getElementById('btnCloseHouses').addEventListener('click', () => closeModal('housesModal'));
+            document.getElementById('btnOpenFires').addEventListener('click', openFiresModal);
+            document.getElementById('btnCloseFires').addEventListener('click', () => closeModal('firesModal'));
+            document.getElementById('btnOpenClothing').addEventListener('click', openClothingModal);
+            document.getElementById('btnCloseClothing').addEventListener('click', () => closeModal('clothingModal'));
+            document.getElementById('btnOpenSkills').addEventListener('click', openSkillsModal);
+            document.getElementById('btnCloseSkills').addEventListener('click', () => closeModal('skillsModal'));
+            document.getElementById('btnUseHint').addEventListener('click', () => {
+                document.getElementById('angleHintBox').classList.remove('hidden');
+            });
+        }
+
+        // --- OYUN AKIŞI ---
+        function startGame() {
+            SoundFX.init();
+            GameState.temp = 36.5;
+            GameState.maxHp = 100;
+            GameState.hp = 100;
+            GameState.wood = 50;
+            GameState.ice = 35;
+            GameState.arrowCooldown = 0;
+            GameState.solvedQuestions = 0;
+            GameState.autoQuizTimer = 15.0;
+            GameState.hasTent = false;
+            GameState.hasIgloo = false;
+            GameState.hasBeacon = false;
+            GameState.torchActive = false;
+            GameState.activeFireId = 'basic';
+            GameState.isPlaying = true;
+            GameState.isModalOpen = false;
+
+            GameState.houses.forEach(h => {
+                h.owned = false;
+                if (houseMeshes[h.id]) houseMeshes[h.id].visible = false;
+            });
+            GameState.fires.forEach(f => { f.owned = (f.id === 'basic'); });
+            syncFireVisuals();
+
+            GameState.clothes.forEach(c => c.owned = false);
+            GameState.skills.forEach(s => s.level = 0);
+            syncPlayerGearVisuals();
+
+            tentGroup.visible = false;
+            iglooGroup.visible = false;
+            beaconGroup.visible = false;
+            torchMesh.visible = false;
+            playerGroup.position.set(0, 0, 4);
+
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('hudTop').classList.remove('hidden');
+            if ('ontouchstart' in window || window.innerWidth < 768) {
+                document.getElementById('mobileControls').classList.remove('hidden');
+            }
+
+            updateHUD();
+            showToast("❄️ Macera başladı! Yeni evler, ateşler, montlar ve düşmanlar seni bekliyor!");
+        }
+
+        function showToast(msg) {
+            const b = document.getElementById('toastBanner');
+            document.getElementById('toastContent').innerHTML = msg;
+            b.classList.remove('opacity-0', '-translate-y-2');
+            b.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window._toastT);
+            window._toastT = setTimeout(() => {
+                b.classList.remove('opacity-100', 'translate-y-0');
+                b.classList.add('opacity-0', '-translate-y-2');
+            }, 3300);
+        }
+
+        function toggleTorch() {
+            if (!GameState.torchActive) {
+                if (GameState.wood < 5) {
+                    showToast("⚠️ Alev Asası yakmak için 5 Odun gerekli!");
+                    return;
+                }
+                GameState.wood -= 5;
+                GameState.torchActive = true;
+                torchMesh.visible = true;
+                document.getElementById('torchBtnLabel').innerText = "Açık";
+                showToast("🪄 Alev Asası yakıldı! Geceyi aydınlatır ve düşmanları uzak tutar.");
+            } else {
+                GameState.torchActive = false;
+                torchMesh.visible = false;
+                document.getElementById('torchBtnLabel').innerText = "Asa";
+            }
+            updateHUD();
+        }
+
+        function shootArrow() {
+            if (!GameState.isPlaying || GameState.isModalOpen) return;
+            if (GameState.arrowCooldown > 0) return;
+
+            GameState.arrowCooldown = 1.0; // Saniyede 1 sınırsız ok
+            SoundFX.playBow();
+            updateHUD();
+
+            const arrowGroup = new THREE.Group();
+            const shaft = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.03, 0.03, 1.35, 6),
+                new THREE.MeshStandardMaterial({ color: 0xd97706 })
+            );
+            shaft.rotation.x = Math.PI / 2;
+            arrowGroup.add(shaft);
+
+            const tip = new THREE.Mesh(
+                new THREE.ConeGeometry(0.085, 0.28, 6),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+            );
+            tip.rotation.x = Math.PI / 2;
+            tip.position.z = 0.74;
+            arrowGroup.add(tip);
+
+            const dir = new THREE.Vector3(Math.sin(playerGroup.rotation.y), 0, Math.cos(playerGroup.rotation.y)).normalize();
+            let minDist = 22;
+            enemies.forEach(en => {
+                if (!en.mesh.visible) return;
+                const toE = new THREE.Vector3().subVectors(en.mesh.position, playerGroup.position);
+                const d = toE.length();
+                if (d < minDist) {
+                    toE.normalize();
+                    if (dir.dot(toE) > 0.58) {
+                        dir.lerp(toE, 0.85).normalize();
+                        minDist = d;
+                    }
+                }
+            });
+
+            arrowGroup.position.copy(playerGroup.position);
+            arrowGroup.position.y += 1.35;
+            arrowGroup.lookAt(arrowGroup.position.clone().add(dir));
+
+            const bowLvl = GameState.skills.find(s => s.id === 'bowPower').level;
+            scene.add(arrowGroup);
+            activeArrows.push({
+                mesh: arrowGroup,
+                vel: dir.multiplyScalar(28 + bowLvl * 6),
+                damage: 1 + bowLvl,
+                life: 2.2
+            });
+        }
+
+        function updateArrows(dt) {
+            for (let i = activeArrows.length - 1; i >= 0; i--) {
+                const a = activeArrows[i];
+                a.life -= dt;
+                a.mesh.position.addScaledVector(a.vel, dt);
+                a.vel.y -= 2.0 * dt;
+
+                let hit = false;
+                for (let en of enemies) {
+                    if (!en.mesh.visible) continue;
+                    const hitRadius = en.type === 'golem' ? 2.3 : 1.75;
+                    const d = a.mesh.position.distanceTo(en.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
+                    if (d < hitRadius) {
+                        hit = true;
+                        SoundFX.playHit();
+                        en.hp -= a.damage;
+                        const push = a.vel.clone().setY(0).normalize();
+                        en.mesh.position.addScaledVector(push, en.type === 'golem' ? 2.0 : 4.2);
+                        en.cooldown = 2.2;
+
+                        if (en.hp <= 0) {
+                            SoundFX.playRoar();
+                            en.mesh.visible = false;
+                            GameState.wood += en.woodLoot;
+                            GameState.ice += en.iceLoot;
+                            showToast(`🎯 ${en.label} yenildi! (+${en.woodLoot} Odun, +${en.iceLoot} Buz)`);
+                            updateHUD();
+                            setTimeout(() => {
+                                en.hp = en.maxHp;
+                                en.mesh.position.set(en.homeX, getTerrainHeight(en.homeX, en.homeZ), en.homeZ);
+                                en.mesh.visible = true;
+                            }, 26000);
+                        } else {
+                            showToast(`🏹 ${en.label} vuruldu! Kalan Can: ${en.hp}/${en.maxHp}`);
+                        }
+                        break;
+                    }
+                }
+                if (hit || a.life <= 0 || a.mesh.position.y < getTerrainHeight(a.mesh.position.x, a.mesh.position.z)) {
+                    scene.remove(a.mesh);
+                    activeArrows.splice(i, 1);
+                }
+            }
+        }
+
+        function triggerInteraction() {
+            if (GameState.nearestInteractable) {
+                openAngleQuestion(GameState.nearestInteractable);
+            } else {
+                showToast("ℹ️ Kaynak toplamak için bir çam ağacına, buz kristaline veya göl deliğine yaklaş!");
+            }
+        }
+
+        // --- AÇI SORUSU PENCERESİ ---
+        function openAngleQuestion(targetObj) {
+            if (GameState.isModalOpen) return;
+            GameState.isModalOpen = true;
+            const q = AngleQuestions[GameState.solvedQuestions % AngleQuestions.length];
+            GameState.currentQuestion = { data: q, target: targetObj };
+
+            const angleLvl = GameState.skills.find(s => s.id === 'angleMaster').level;
+            const mult = 1 + angleLvl * 0.5;
+            const wGain = Math.round(20 * mult);
+            const iGain = Math.round(15 * mult);
+
+            document.getElementById('questionCategory').innerText = targetObj
+                ? `📐 ${q.category} — ${targetObj.label}`
+                : `⏱️ 15sn Otomatik Görev — ${q.category}`;
+            document.getElementById('questionRewardBadge').innerText = `🎁 +${wGain} Odun, +${iGain} Buz`;
+            document.getElementById('questionTitle').innerText = q.question;
+            document.getElementById('angleSvg').innerHTML = q.svg;
+            document.getElementById('angleHintText').innerText = q.hint;
+
+            if (angleLvl > 0) {
+                document.getElementById('angleHintBox').classList.remove('hidden');
+            } else {
+                document.getElementById('angleHintBox').classList.add('hidden');
+            }
+
+            const grid = document.getElementById('optionsGrid');
+            grid.innerHTML = '';
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = "glass-btn py-3 px-4 rounded-2xl text-sm sm:text-base font-bold text-white border border-sky-400/45 hover:border-amber-300";
+                btn.innerText = `${['A', 'B', 'C', 'D'][idx]}) ${opt}`;
+                btn.onclick = () => handleAnswerSelection(idx);
+                grid.appendChild(btn);
+            });
+
+            const m = document.getElementById('angleModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function handleAnswerSelection(idx) {
+            const { data, target } = GameState.currentQuestion;
+            closeModal('angleModal');
+            GameState.autoQuizTimer = 15.0;
+
+            if (idx === data.correct) {
+                SoundFX.playCorrect();
+                GameState.solvedQuestions += 1;
+
+                const angleLvl = GameState.skills.find(s => s.id === 'angleMaster').level;
+                const mult = 1 + angleLvl * 0.5;
+                const wGain = Math.round(20 * mult);
+                const iGain = Math.round(15 * mult);
+
+                GameState.wood += wGain;
+                GameState.ice += iGain;
+                GameState.temp = Math.min(37.2, GameState.temp + 1.5);
+
+                if (target) {
+                    target.active = false;
+                    target.mesh.visible = false;
+                    setTimeout(() => { target.active = true; target.mesh.visible = true; }, 16000);
+                }
+
+                checkMilestones(wGain, iGain);
+                updateHUD();
+            } else {
+                SoundFX.playWrong();
+                GameState.temp = Math.max(25.0, GameState.temp - 1.2);
+                showToast(`❌ Yanlış cevap! Doğru: ${data.options[data.correct]}. Vücut ısın düştü!`);
+                updateHUD();
+            }
+        }
+
+        function checkMilestones(wGain, iGain) {
+            const s = GameState.solvedQuestions;
+            if (s === 3 && !GameState.hasTent) {
+                GameState.hasTent = true;
+                tentGroup.visible = true;
+                SoundFX.playBuild();
+                showToast("⛺ 3 Doğru Açı! Kamp alanına Keşif Çadırı inşa edildi!");
+            } else if (s === 6 && !GameState.hasIgloo) {
+                GameState.hasIgloo = true;
+                iglooGroup.visible = true;
+                SoundFX.playBuild();
+                showToast("🧊 6 Doğru Açı! Buzul İglosu inşa edildi!");
+            } else if (s === 10 && !GameState.hasBeacon) {
+                GameState.hasBeacon = true;
+                beaconGroup.visible = true;
+                SoundFX.playBuild();
+                showToast("🏆 10 DOĞRU AÇI! Kurtuluş Sinyal Kulesi tamamlandı!");
+            } else {
+                showToast(`✅ Doğru! (+${wGain} Odun, +${iGain} Buz, +1.5°C Isı)`);
+            }
+        }
+
+        // --- MAĞAZALAR: YENİ EVLER, ATEŞLER, MONTLAR, YETENEKLER ---
+        function openHousesModal() {
+            GameState.isModalOpen = true;
+            renderHousesList();
+            const m = document.getElementById('housesModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function renderHousesList() {
+            document.getElementById('houseWood').innerText = GameState.wood;
+            document.getElementById('houseIce').innerText = GameState.ice;
+            const list = document.getElementById('housesList');
+            list.innerHTML = '';
+
+            GameState.houses.forEach(h => {
+                const canBuy = !h.owned && GameState.wood >= h.woodCost && GameState.ice >= h.iceCost;
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border ${h.owned ? 'bg-emerald-900/40 border-emerald-400' : 'bg-slate-900/85 border-slate-700'} flex flex-col justify-between gap-3`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-3xl">${h.icon}</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">+${h.warmBonus}°C/sn Isı</span>
+                        </div>
+                        <h4 class="font-bold text-base text-white mt-2">${h.name}</h4>
+                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">${h.desc}</p>
+                    </div>
+                    ${h.owned
+                        ? `<div class="w-full py-2.5 rounded-xl font-bold text-xs text-center bg-emerald-500/30 text-emerald-200 border border-emerald-400/50">✔️ İnşa Edildi</div>`
+                        : `<button data-house="${h.id}" ${canBuy ? '' : 'disabled'} class="btn-buy-house w-full py-2.5 rounded-xl font-bold text-xs ${canBuy ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">🏡 İnşa Et (🪵${h.woodCost} 🧊${h.iceCost})</button>`
+                    }
+                `;
+                list.appendChild(card);
+            });
+
+            list.querySelectorAll('.btn-buy-house').forEach(btn => {
+                btn.onclick = () => {
+                    const h = GameState.houses.find(x => x.id === btn.dataset.house);
+                    if (!h || h.owned || GameState.wood < h.woodCost || GameState.ice < h.iceCost) return;
+                    GameState.wood -= h.woodCost;
+                    GameState.ice -= h.iceCost;
+                    h.owned = true;
+                    if (houseMeshes[h.id]) houseMeshes[h.id].visible = true;
+                    SoundFX.playBuild();
+                    renderHousesList();
+                    updateHUD();
+                    showToast(`🏡 "${h.name}" kamp alanına inşa edildi!`);
+                };
+            });
+        }
+
+        function openFiresModal() {
+            GameState.isModalOpen = true;
+            renderFiresList();
+            const m = document.getElementById('firesModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function renderFiresList() {
+            document.getElementById('fireWood').innerText = GameState.wood;
+            document.getElementById('fireIce').innerText = GameState.ice;
+            const list = document.getElementById('firesList');
+            list.innerHTML = '';
+
+            GameState.fires.forEach(f => {
+                const isActive = GameState.activeFireId === f.id;
+                const canBuy = !f.owned && GameState.wood >= f.woodCost && GameState.ice >= f.iceCost;
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border ${isActive ? 'bg-orange-900/45 border-orange-400' : 'bg-slate-900/85 border-slate-700'} flex flex-col justify-between gap-3`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-3xl">${f.icon}</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300">Alan: ${f.warmRadius}m</span>
+                        </div>
+                        <h4 class="font-bold text-base text-white mt-2">${f.name}</h4>
+                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">${f.desc}</p>
+                    </div>
+                    ${isActive
+                        ? `<div class="w-full py-2.5 rounded-xl font-bold text-xs text-center bg-orange-500/30 text-orange-200 border border-orange-400/50">🔥 Şu An Yanıyor</div>`
+                        : f.owned
+                            ? `<button data-fire="${f.id}" class="btn-equip-fire w-full py-2.5 rounded-xl font-bold text-xs bg-sky-500 text-slate-950 hover:bg-sky-400">🔄 Bu Ateşi Yak</button>`
+                            : `<button data-fire="${f.id}" ${canBuy ? '' : 'disabled'} class="btn-buy-fire w-full py-2.5 rounded-xl font-bold text-xs ${canBuy ? 'bg-orange-500 text-slate-950 hover:bg-orange-400' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">🔥 Yükselt (🪵${f.woodCost} 🧊${f.iceCost})</button>`
+                    }
+                `;
+                list.appendChild(card);
+            });
+
+            list.querySelectorAll('.btn-buy-fire').forEach(btn => {
+                btn.onclick = () => {
+                    const f = GameState.fires.find(x => x.id === btn.dataset.fire);
+                    if (!f || f.owned || GameState.wood < f.woodCost || GameState.ice < f.iceCost) return;
+                    GameState.wood -= f.woodCost;
+                    GameState.ice -= f.iceCost;
+                    f.owned = true;
+                    GameState.activeFireId = f.id;
+                    syncFireVisuals();
+                    SoundFX.playBuild();
+                    renderFiresList();
+                    updateHUD();
+                    showToast(`🔥 Kamp ocağı "${f.name}" olarak yükseltildi!`);
+                };
+            });
+
+            list.querySelectorAll('.btn-equip-fire').forEach(btn => {
+                btn.onclick = () => {
+                    GameState.activeFireId = btn.dataset.fire;
+                    syncFireVisuals();
+                    renderFiresList();
+                };
+            });
+        }
+
+        function getTotalColdResist() {
+            let r = 10;
+            GameState.clothes.forEach(c => { if (c.owned) r += c.resist; });
+            return Math.min(96, r);
+        }
+
+        function openClothingModal() {
+            GameState.isModalOpen = true;
+            renderClothingList();
+            const m = document.getElementById('clothingModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function renderClothingList() {
+            document.getElementById('modalColdResist').innerText = `%${getTotalColdResist()}`;
+            document.getElementById('clothWood').innerText = GameState.wood;
+            document.getElementById('clothIce').innerText = GameState.ice;
+
+            const list = document.getElementById('clothingList');
+            list.innerHTML = '';
+
+            GameState.clothes.forEach(c => {
+                const canBuy = !c.owned && GameState.wood >= c.woodCost && GameState.ice >= c.iceCost;
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl border ${c.owned ? 'bg-cyan-900/40 border-cyan-400' : 'bg-slate-900/80 border-slate-700'} flex flex-col justify-between gap-2`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-2xl">${c.icon}</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">+%${c.resist} Direnç</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-white mt-1">${c.name}</h4>
+                        <p class="text-[11px] text-slate-300 mt-0.5">${c.desc}</p>
+                    </div>
+                    ${c.owned
+                        ? `<div class="w-full py-2 rounded-xl font-bold text-xs text-center bg-emerald-500/25 text-emerald-200 border border-emerald-400/50">✔️ Kuşanıldı (3D Görünür)</div>`
+                        : `<button data-cloth="${c.id}" ${canBuy ? '' : 'disabled'} class="btn-buy-cloth w-full py-2 rounded-xl font-bold text-xs ${canBuy ? 'bg-amber-500 text-slate-950 hover:bg-amber-400' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">🧥 Satın Al (🪵${c.woodCost} 🧊${c.iceCost})</button>`
+                    }
+                `;
+                list.appendChild(card);
+            });
+
+            list.querySelectorAll('.btn-buy-cloth').forEach(btn => {
+                btn.onclick = () => {
+                    const c = GameState.clothes.find(x => x.id === btn.dataset.cloth);
+                    if (!c || c.owned || GameState.wood < c.woodCost || GameState.ice < c.iceCost) return;
+                    GameState.wood -= c.woodCost;
+                    GameState.ice -= c.iceCost;
+                    c.owned = true;
+                    if (c.hpBonus > 0) {
+                        GameState.maxHp += c.hpBonus;
+                        GameState.hp = Math.min(GameState.maxHp, GameState.hp + c.hpBonus);
+                    }
+                    syncPlayerGearVisuals();
+                    SoundFX.playBuild();
+                    renderClothingList();
+                    updateHUD();
+                    showToast(`🧥 "${c.name}" giyildi! 3D karakterine eklendi.`);
+                };
+            });
+        }
+
+        function openSkillsModal() {
+            GameState.isModalOpen = true;
+            renderSkillsList();
+            const m = document.getElementById('skillsModal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function renderSkillsList() {
+            document.getElementById('skillWood').innerText = GameState.wood;
+            document.getElementById('skillIce').innerText = GameState.ice;
+
+            const list = document.getElementById('skillsList');
+            list.innerHTML = '';
+
+            GameState.skills.forEach(sk => {
+                const isMax = sk.level >= sk.maxLevel;
+                const wCost = Math.round(sk.baseWood * Math.pow(1.45, sk.level));
+                const iCost = Math.round(sk.baseIce * Math.pow(1.45, sk.level));
+                const canUpgrade = !isMax && GameState.wood >= wCost && GameState.ice >= iCost;
+
+                const card = document.createElement('div');
+                card.className = "p-3.5 rounded-2xl bg-slate-900/80 border border-slate-700 flex flex-col justify-between gap-2";
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-2xl">${sk.icon}</span>
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Seviye ${sk.level} / ${sk.maxLevel}</span>
+                        </div>
+                        <h4 class="font-bold text-sm text-white mt-1">${sk.name}</h4>
+                        <p class="text-[11px] text-slate-300 mt-0.5">${sk.desc}</p>
+                    </div>
+                    <button data-skill="${sk.id}" ${canUpgrade ? '' : 'disabled'} class="btn-up-skill w-full py-2 rounded-xl font-bold text-xs ${isMax ? 'bg-emerald-600/30 text-emerald-300' : canUpgrade ? 'bg-amber-500 text-slate-950 hover:bg-amber-400' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">
+                        ${isMax ? '⭐ Maksimum Seviye' : `⬆️ Geliştir (🪵${wCost} 🧊${iCost})`}
+                    </button>
+                `;
+                list.appendChild(card);
+            });
+
+            list.querySelectorAll('.btn-up-skill').forEach(btn => {
+                btn.onclick = () => {
+                    const sk = GameState.skills.find(x => x.id === btn.dataset.skill);
+                    if (!sk || sk.level >= sk.maxLevel) return;
+                    const wCost = Math.round(sk.baseWood * Math.pow(1.45, sk.level));
+                    const iCost = Math.round(sk.baseIce * Math.pow(1.45, sk.level));
+                    if (GameState.wood < wCost || GameState.ice < iCost) return;
+                    GameState.wood -= wCost;
+                    GameState.ice -= iCost;
+                    sk.level += 1;
+                    SoundFX.playCorrect();
+                    renderSkillsList();
+                    updateHUD();
+                };
+            });
+        }
+
+        function closeModal(id) {
+            const m = document.getElementById(id);
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            GameState.isModalOpen = false;
+        }
+
+        // --- HUD GÜNCELLEME ---
+        function updateHUD() {
+            document.getElementById('tempText').innerText = `${GameState.temp.toFixed(1)}°C`;
+            const tempPct = Math.max(0, Math.min(100, ((GameState.temp - 25) / 12.5) * 100));
+            document.getElementById('tempBar').style.width = `${tempPct}%`;
+
+            document.getElementById('hpText').innerText = `${Math.ceil(GameState.hp)}/${GameState.maxHp}`;
+            document.getElementById('hpBar').style.width = `${(GameState.hp / GameState.maxHp) * 100}%`;
+
+            const resist = getTotalColdResist();
+            document.getElementById('resistText').innerText = `%${resist}`;
+            document.getElementById('resistBar').style.width = `${resist}%`;
+
+            document.getElementById('woodCount').innerText = GameState.wood;
+            document.getElementById('iceCount').innerText = GameState.ice;
+
+            const arrowEl = document.getElementById('arrowStatusText');
+            if (GameState.arrowCooldown > 0) {
+                arrowEl.innerText = `${GameState.arrowCooldown.toFixed(1)}s`;
+                arrowEl.className = "text-amber-300";
+            } else {
+                arrowEl.innerText = "Hazır";
+                arrowEl.className = "text-lime-300";
+            }
+
+            document.getElementById('solvedCount').innerText = `${GameState.solvedQuestions} / ${GameState.targetQuestions}`;
+            document.getElementById('questBar').style.width = `${Math.min(100, (GameState.solvedQuestions / GameState.targetQuestions) * 100)}%`;
+
+            const frost = document.getElementById('frostOverlay');
+            if (GameState.temp < 33.5) {
+                const intensity = Math.min(85, (33.5 - GameState.temp) * 15);
+                frost.style.boxShadow = `inset 0 0 ${intensity}px rgba(186, 230, 253, 0.8)`;
+            } else {
+                frost.style.boxShadow = `inset 0 0 0px rgba(186, 230, 253, 0)`;
+            }
+        }
+
+        function endGame() {
+            GameState.isPlaying = false;
+            document.getElementById('startScreen').classList.remove('hidden');
+            document.getElementById('hudTop').classList.add('hidden');
+            document.getElementById('mobileControls').classList.add('hidden');
+            document.getElementById('interactPrompt').classList.add('hidden');
+
+            document.getElementById('mainTitle').innerText = "❄️ Buzullarda Yenik Düştün";
+            document.getElementById('subTitle').innerText = `Çözülen Açı Sorusu: ${GameState.solvedQuestions} / 10`;
+            document.getElementById('storyBox').innerHTML = `
+                <p class="text-rose-300 font-bold">Hayatta Kalma İpuçları:</p>
+                <p>• <b>Ateşler</b> menüsünden <b>Mavi Buzul Ateşi</b> veya <b>Plazma Ocağı</b> yakarak geniş alanda ısın.</p>
+                <p>• <b>Montlar</b> mağazasından <b>Ejderha Pulu Mont</b> ve <b>Kuzey Işığı Zırhı</b> kuşan.</p>
+                <p>• Kurtlara, Golemlere ve Ruhlara karşı <b>Sol Tık / R</b> ile ok at!</p>
+            `;
+            document.getElementById('btnStartGame').innerText = "🔄 Tekrar Dene";
+        }
+
+        // --- ANA ANİMASYON DÖNGÜSÜ ---
+        const clock = new THREE.Clock();
+        let passiveResourceAccum = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera) return;
+
+            const dt = Math.min(clock.getDelta(), 0.1);
+            const elapsed = clock.getElapsedTime();
+
+            fireParticles.forEach((p, idx) => {
+                const t = elapsed * p.userData.speed + p.userData.offset;
+                p.position.y = 0.4 + (t % 1.25);
+                p.position.x = Math.cos(t * 2 + idx) * p.userData.radius;
+                p.position.z = Math.sin(t * 2 + idx) * p.userData.radius;
+                const s = Math.max(0.15, 1.15 - (t % 1.25) * 0.75);
+                p.scale.set(s, s * 1.45, s);
+            });
+            sparkParticles.forEach(sp => {
+                const t = (elapsed * sp.userData.speed + sp.userData.offset) % 2.4;
+                sp.position.y = 0.5 + t * 1.7;
+                sp.position.x = Math.cos(t * 3 + sp.userData.angle) * (0.2 + t * 0.35);
+                sp.position.z = Math.sin(t * 3 + sp.userData.angle) * (0.2 + t * 0.35);
+            });
+            if (fireLight) fireLight.intensity = 2.5 + Math.sin(elapsed * 15) * 0.35;
+
+            smokeParticles.forEach(sm => {
+                if (!sm.parent.visible) return;
+                const t = (elapsed * 1.2 + sm.phase) % 3.0;
+                sm.mesh.position.set(
+                    sm.origin.x + Math.sin(t * 2) * 0.25,
+                    sm.origin.y + t * 1.1,
+                    sm.origin.z + Math.cos(t * 2) * 0.25
+                );
+                const s = 0.8 + t * 0.45;
+                sm.mesh.scale.set(s, s, s);
+            });
+
+            auroraMeshes.forEach(a => {
+                a.mesh.position.x += Math.sin(elapsed * 0.4 + a.phase) * dt * 1.5;
+            });
+
+            if (snowGeo) {
+                const pos = snowGeo.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    let y = pos.getY(i) - dt * 3.8;
+                    let x = pos.getX(i) + Math.sin(elapsed + i) * dt * 0.8;
+                    if (y < 0) y = 34;
+                    pos.setY(i, y); pos.setX(i, x);
+                }
+                pos.needsUpdate = true;
+            }
+
+            if (GameState.isPlaying && !GameState.isModalOpen) {
+                if (GameState.arrowCooldown > 0) {
+                    GameState.arrowCooldown = Math.max(0, GameState.arrowCooldown - dt);
+                }
+                updateDayNightCycle(dt);
+                updatePlayerMovement(dt);
+                updateArrows(dt);
+                updateEnemies(dt, elapsed);
+                updateSurvivalStats(dt);
+                checkNearbyInteractables();
+
+                // 15 Saniyede Bir Otomatik Açı Sorusu
+                GameState.autoQuizTimer -= dt;
+                if (GameState.autoQuizTimer <= 0) {
+                    GameState.autoQuizTimer = 15.0;
+                    openAngleQuestion(null);
+                }
+                document.getElementById('autoQuizTimerText').innerText = `${Math.max(1, Math.ceil(GameState.autoQuizTimer))}s`;
+            }
+
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        function updateDayNightCycle(dt) {
+            GameState.timeOfDay = (GameState.timeOfDay + dt * 0.008) % 1;
+            const sunAngle = GameState.timeOfDay * Math.PI * 2;
+            const sunHeight = Math.sin(sunAngle);
+
+            sunLight.position.set(Math.cos(sunAngle) * 48, Math.max(8, sunHeight * 58), 28);
+            const isNight = sunHeight < 0;
+
+            if (isNight) {
+                scene.background.lerp(new THREE.Color(0x060f21), dt * 1.5);
+                scene.fog.color.lerp(new THREE.Color(0x09162e), dt * 1.5);
+                sunLight.intensity = 0.25;
+                hemiLight.intensity = 0.32;
+                if (starField) starField.material.opacity = Math.min(0.95, starField.material.opacity + dt * 0.5);
+                auroraMeshes.forEach(a => a.mesh.material.opacity = 0.34);
+                document.getElementById('timeDisplay').innerText = "🌙 Gece (Aurora)";
+                document.getElementById('timeDisplay').className = "text-emerald-300 font-bold";
+            } else {
+                scene.background.lerp(new THREE.Color(0x88c4ea), dt * 1.5);
+                scene.fog.color.lerp(new THREE.Color(0x96cef2), dt * 1.5);
+                sunLight.intensity = 1.25;
+                hemiLight.intensity = 0.72;
+                if (starField) starField.material.opacity = Math.max(0.0, starField.material.opacity - dt * 0.5);
+                auroraMeshes.forEach(a => a.mesh.material.opacity = 0.12);
+                document.getElementById('timeDisplay').innerText = "☀️ Gündüz";
+                document.getElementById('timeDisplay').className = "text-amber-300 font-bold";
+            }
+        }
+
+        function updatePlayerMovement(dt) {
+            if (keys.q) cameraYaw += 1.8 * dt;
+            if (keys.c) cameraYaw -= 1.8 * dt;
+
+            let moveX = dpadVec.x;
+            let moveZ = dpadVec.y;
+            if (keys.w || keys.ArrowUp) moveZ -= 1;
+            if (keys.s || keys.ArrowDown) moveZ += 1;
+            if (keys.a || keys.ArrowLeft) moveX -= 1;
+            if (keys.d || keys.ArrowRight) moveX += 1;
+
+            const len = Math.sqrt(moveX * moveX + moveZ * moveZ);
+            if (len > 0) {
+                moveX /= len; moveZ /= len;
+                const swiftLvl = GameState.skills.find(s => s.id === 'swiftRun').level;
+                let gearSpeedBonus = 0;
+                GameState.clothes.forEach(c => { if (c.owned) gearSpeedBonus += c.speedBonus; });
+
+                const moveSpeed = 7.6 * (1 + swiftLvl * 0.18 + gearSpeedBonus);
+                const sin = Math.sin(cameraYaw);
+                const cos = Math.cos(cameraYaw);
+                const wx = moveX * cos + moveZ * sin;
+                const wz = -moveX * sin + moveZ * cos;
+
+                playerGroup.position.x += wx * moveSpeed * dt;
+                playerGroup.position.z += wz * moveSpeed * dt;
+
+                const dist = Math.sqrt(playerGroup.position.x ** 2 + playerGroup.position.z ** 2);
+                if (dist > worldRadius) {
+                    playerGroup.position.x *= worldRadius / dist;
+                    playerGroup.position.z *= worldRadius / dist;
+                }
+
+                playerGroup.rotation.y = Math.atan2(wx, wz);
+                walkCycle += dt * 13;
+                playerLimbs.leftLeg.rotation.x = Math.sin(walkCycle) * 0.65;
+                playerLimbs.rightLeg.rotation.x = -Math.sin(walkCycle) * 0.65;
+                playerLimbs.leftArm.rotation.x = -Math.sin(walkCycle) * 0.5;
+                playerLimbs.rightArm.rotation.x = GameState.torchActive ? -0.85 : Math.sin(walkCycle) * 0.5;
+            } else {
+                playerLimbs.leftLeg.rotation.x = 0;
+                playerLimbs.rightLeg.rotation.x = 0;
+                playerLimbs.leftArm.rotation.x = 0;
+                playerLimbs.rightArm.rotation.x = GameState.torchActive ? -0.85 : 0;
+            }
+
+            playerGroup.position.y = getTerrainHeight(playerGroup.position.x, playerGroup.position.z);
+        }
+
+        function updateEnemies(dt, elapsed) {
+            const fireLvl = GameState.skills.find(s => s.id === 'fireMaster').level;
+            const activeFire = GameState.fires.find(x => x.id === GameState.activeFireId) || GameState.fires[0];
+            const torchScareRadius = GameState.torchActive ? (8.5 + fireLvl * 1.5) : 0;
+            const campRepelRadius = Math.max(7.5, activeFire.repelRadius);
+
+            let enemyDamageMult = 1.0;
+            GameState.clothes.forEach(c => { if (c.owned) enemyDamageMult -= c.enemyResist; });
+            enemyDamageMult = Math.max(0.3, enemyDamageMult);
+
+            enemies.forEach(en => {
+                if (!en.mesh.visible) return;
+                if (en.cooldown > 0) en.cooldown -= dt;
+
+                const distToPlayer = en.mesh.position.distanceTo(playerGroup.position);
+                const distToCamp = en.mesh.position.length();
+
+                let inShelter = GameState.hasIgloo && playerGroup.position.distanceTo(iglooGroup.position) < 3.8;
+                GameState.houses.forEach(h => {
+                    if (h.owned && houseMeshes[h.id] && playerGroup.position.distanceTo(houseMeshes[h.id].position) < 6.5) {
+                        inShelter = true;
+                    }
+                });
+
+                if ((torchScareRadius > 0 && distToPlayer < torchScareRadius) || distToCamp < campRepelRadius) {
+                    const flee = new THREE.Vector3().subVectors(en.mesh.position, playerGroup.position).normalize();
+                    en.mesh.position.addScaledVector(flee, en.speed * 1.45 * dt);
+                    en.mesh.rotation.y = Math.atan2(flee.x, flee.z);
+                } else if (distToPlayer < 14.5 && !inShelter) {
+                    const chase = new THREE.Vector3().subVectors(playerGroup.position, en.mesh.position).normalize();
+                    // Kurtlar hafif yanal kavisle yaklaşır
+                    if (en.type === 'wolf') {
+                        chase.x += Math.cos(elapsed * 3) * 0.25;
+                        chase.normalize();
+                    }
+                    en.mesh.position.addScaledVector(chase, en.speed * dt);
+                    en.mesh.rotation.y = Math.atan2(chase.x, chase.z);
+
+                    const attackRange = en.type === 'golem' ? 2.6 : 2.15;
+                    if (distToPlayer < attackRange && en.cooldown <= 0) {
+                        SoundFX.playRoar();
+                        const dmg = Math.round(en.damage * enemyDamageMult);
+                        GameState.hp = Math.max(0, GameState.hp - dmg);
+                        if (en.type === 'wraith') {
+                            GameState.temp = Math.max(25.0, GameState.temp - 1.4);
+                        }
+                        en.cooldown = 3.0;
+                        showToast(`⚠️ ${en.label} saldırdı! (-${dmg} Can) Ok at veya Alev Asası yak!`);
+                        const dEl = document.getElementById('damageOverlay');
+                        dEl.style.opacity = '1';
+                        setTimeout(() => { dEl.style.opacity = '0'; }, 350);
+                    }
+                } else {
+                    en.wanderAngle += (Math.random() - 0.5) * dt * 1.4;
+                    en.mesh.position.x += Math.cos(en.wanderAngle) * en.speed * 0.48 * dt;
+                    en.mesh.position.z += Math.sin(en.wanderAngle) * en.speed * 0.48 * dt;
+                    en.mesh.rotation.y = Math.atan2(Math.cos(en.wanderAngle), Math.sin(en.wanderAngle));
+                    if (en.mesh.position.length() < campRepelRadius + 4) en.wanderAngle += Math.PI;
+                }
+
+                en.walkPhase += dt * 7;
+                if (en.mesh.userData.legs) {
+                    en.mesh.userData.legs[0].rotation.x = Math.sin(en.walkPhase) * 0.45;
+                    en.mesh.userData.legs[1].rotation.x = -Math.sin(en.walkPhase) * 0.45;
+                    en.mesh.userData.legs[2].rotation.x = -Math.sin(en.walkPhase) * 0.45;
+                    en.mesh.userData.legs[3].rotation.x = Math.sin(en.walkPhase) * 0.45;
+                }
+
+                const baseY = getTerrainHeight(en.mesh.position.x, en.mesh.position.z);
+                en.mesh.position.y = en.type === 'wraith' ? baseY + Math.sin(elapsed * 3) * 0.35 : baseY;
+            });
+        }
+
+        function updateSurvivalStats(dt) {
+            const activeFire = GameState.fires.find(x => x.id === GameState.activeFireId) || GameState.fires[0];
+            const distFire = playerGroup.position.distanceTo(campfireGroup.position);
+            const distIgloo = GameState.hasIgloo ? playerGroup.position.distanceTo(iglooGroup.position) : 999;
+            const distTent = GameState.hasTent ? playerGroup.position.distanceTo(tentGroup.position) : 999;
+
+            let houseWarm = 0;
+            let houseHpRegen = 0;
+            GameState.houses.forEach(h => {
+                if (h.owned && houseMeshes[h.id] && playerGroup.position.distanceTo(houseMeshes[h.id].position) < 6.5) {
+                    houseWarm = Math.max(houseWarm, h.warmBonus);
+                    houseHpRegen = Math.max(houseHpRegen, h.hpRegen);
+                }
+            });
+
+            // Pasif Kaynak Üreten Evler (Gözlemevi & Kraliyet Kalesi)
+            let passiveRate = 0;
+            GameState.houses.forEach(h => { if (h.owned) passiveRate += h.passiveRate; });
+            if (passiveRate > 0) {
+                passiveResourceAccum += dt;
+                if (passiveResourceAccum >= 5.0) {
+                    passiveResourceAccum = 0;
+                    GameState.wood += passiveRate * 2;
+                    GameState.ice += passiveRate * 2;
+                }
+            }
+
+            const fireLvl = GameState.skills.find(s => s.id === 'fireMaster').level;
+            const isNearFire = distFire < activeFire.warmRadius;
+            const isWarmZone = isNearFire || distIgloo < 3.8 || distTent < 3.4 || houseWarm > 0;
+            const coldResist = getTotalColdResist() / 100;
+
+            if (isWarmZone) {
+                const fireRate = isNearFire ? activeFire.warmRate : 0.9;
+                const warmSpeed = (fireRate + houseWarm) * (1 + fireLvl * 0.35) * dt;
+                GameState.temp = Math.min(37.2, GameState.temp + warmSpeed);
+                if (houseHpRegen > 0) {
+                    GameState.hp = Math.min(GameState.maxHp, GameState.hp + houseHpRegen * dt);
+                }
+            } else {
+                const isNight = Math.sin(GameState.timeOfDay * Math.PI * 2) < 0;
+                const baseChill = isNight ? 0.38 : 0.24;
+                const torchMult = GameState.torchActive ? 0.45 : 1.0;
+                const chillRate = baseChill * (1 - coldResist * 0.8) * torchMult * dt;
+                GameState.temp = Math.max(25.0, GameState.temp - chillRate);
+            }
+
+            if (GameState.temp < 30.0) {
+                GameState.hp = Math.max(0, GameState.hp - 2.0 * dt);
+            }
+
+            updateHUD();
+            if (GameState.hp <= 0) endGame();
+        }
+
+        function checkNearbyInteractables() {
+            let closest = null;
+            let minDist = 4.5;
+            interactables.forEach(item => {
+                if (!item.active) return;
+                const d = playerGroup.position.distanceTo(item.mesh.position);
+                if (d < minDist) { minDist = d; closest = item; }
+            });
+            GameState.nearestInteractable = closest;
+            const p = document.getElementById('interactPrompt');
+            if (closest) {
+                document.getElementById('interactIcon').innerText = closest.icon;
+                document.getElementById('interactText').innerText = `${closest.label} — Açı Çöz [E / Space]`;
+                p.classList.remove('hidden');
+            } else {
+                p.classList.add('hidden');
+            }
+        }
+
+        function updateCamera() {
+            const camDist = 10.2;
+            const tx = playerGroup.position.x + Math.sin(cameraYaw) * Math.cos(cameraPitch) * camDist;
+            const ty = playerGroup.position.y + 1.9 + Math.sin(cameraPitch) * camDist;
+            const tz = playerGroup.position.z + Math.cos(cameraYaw) * Math.cos(cameraPitch) * camDist;
+            camera.position.lerp(new THREE.Vector3(tx, ty, tz), 0.15);
+            camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.4, playerGroup.position.z);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init3D();
+        setupControls();
+        animate();
+    }
+    </script>
+</body>
+</html>

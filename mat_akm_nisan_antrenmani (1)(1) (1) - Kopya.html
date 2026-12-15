@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAT OK — Kışla Talimi</title>
+<style>
+:root{--cyan:#5cf4ff;--lime:#b8ff5c;--red:#ff5b68;--panel:#101c2b}
+*{box-sizing:border-box}body{margin:0;background:#07111c;color:#eaf7ff;font-family:system-ui,Segoe UI,Arial;overflow:hidden}
+#game{height:100vh;position:relative;background:radial-gradient(ellipse at 50% 42%,#243d50 0,#122638 42%,#07111c 100%);cursor:none}
+.top{position:absolute;z-index:5;top:14px;left:50%;transform:translateX(-50%);width:min(780px,94vw);text-align:center;background:#081522eF;border:1px solid #5cf4ff66;border-radius:18px;padding:12px 18px;box-shadow:0 8px 35px #0008}
+.kicker{font-size:11px;letter-spacing:3px;color:var(--cyan);font-weight:900}.question{font-size:clamp(19px,3vw,29px);font-weight:900;margin:5px 0}.sub{font-size:12px;color:#a9c5d5}
+.hud{position:absolute;top:16px;left:16px;z-index:6;display:grid;gap:8px}.stat{background:#081522dd;border:1px solid #ffffff20;border-radius:10px;padding:8px 12px;min-width:110px;font-size:12px;color:#a9c5d5}.stat b{color:white;font-size:19px;display:block}
+.right{position:absolute;right:16px;top:16px;z-index:6;background:#081522dd;border:1px solid #ffffff20;border-radius:10px;padding:10px 13px;font-size:12px;color:#b8d0df}
+.arena{position:absolute;inset:125px 0 205px;overflow:hidden;perspective:650px;background:
+linear-gradient(90deg,transparent 0 9%,#192d35 9% 10%,transparent 10% 90%,#192d35 90% 91%,transparent 91%),
+linear-gradient(180deg,#35464a 0%,#26383d 58%,#18282c 59%,#101c20 100%)}
+.arena .barracks-label{position:absolute;top:12px;left:50%;transform:translateX(-50%);color:#e1e9df;background:#172620bb;border:1px solid #b7c4a366;padding:5px 13px;border-radius:7px;font-size:11px;font-weight:900;letter-spacing:2px;z-index:1}
+.arena .window{position:absolute;top:17%;width:13%;height:32%;border:8px solid #18272a;background:linear-gradient(135deg,#8b9c91,#536a68);box-shadow:0 0 0 3px #9aa99a55}
+.arena .window.left{left:8%}.arena .window.right{right:8%}
+.arena .stripe{position:absolute;left:0;right:0;top:58%;height:4px;background:#89917a55}
+.arena:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#07111c 0%,transparent 18%,transparent 82%,#07111c 100%),linear-gradient(180deg,#091724 0%,transparent 28%,transparent 75%,#07111c 100%);border-bottom:2px solid #6b8998}
+.arena:after{content:"";position:absolute;left:-20%;right:-20%;height:48%;bottom:-20%;transform:rotateX(62deg);transform-origin:bottom;background:repeating-linear-gradient(0deg,transparent 0 34px,#8ba4ad22 35px 37px),repeating-linear-gradient(90deg,transparent 0 70px,#8ba4ad18 71px 73px);pointer-events:none}
+
+.target{position:absolute;width:108px;height:166px;display:flex;align-items:center;flex-direction:column;cursor:none;transition:transform .12s;z-index:2;filter:drop-shadow(0 7px 5px #0008)}
+.target:hover{transform:scale(1.06)}
+.target .num{position:relative;z-index:3;background:#fff4bd;color:#172019;border:2px solid #28352b;border-radius:8px;padding:4px 9px;min-width:62px;text-align:center;font-size:14px;font-weight:1000;box-shadow:0 3px 7px #0008;margin-bottom:-2px}
+.soldier{position:relative;width:94px;height:132px;display:flex;align-items:center;flex-direction:column}
+.soldier .helmet{position:relative;z-index:2;width:53px;height:22px;margin-top:1px;border-radius:25px 25px 7px 7px;background:linear-gradient(#9ca58a,#4b5948);border:3px solid #263329}
+.soldier .helmet:after{content:"";position:absolute;left:-5px;right:-5px;bottom:-3px;height:5px;border-radius:5px;background:#263329}
+.soldier .face{width:34px;height:31px;background:#bd9878;border:2px solid #473e32;border-radius:9px 9px 12px 12px;margin-top:-1px;z-index:1}
+.soldier .body{position:relative;width:78px;height:75px;margin-top:-1px;background:linear-gradient(90deg,#364b39,#71805a 48%,#354936);border:3px solid #263329;border-radius:18px 18px 8px 8px}
+.soldier .body:before,.soldier .body:after{content:"";position:absolute;top:17px;width:19px;height:53px;background:#4c6047;border:2px solid #29372b;border-radius:8px}
+.soldier .body:before{left:-13px;transform:rotate(10deg)}.soldier .body:after{right:-13px;transform:rotate(-10deg)}
+.soldier .belt{position:absolute;bottom:14px;width:76px;height:7px;background:#242c22;border:1px solid #9a9d73}
+.soldier .legs{display:flex;gap:7px;margin-top:-2px}
+.soldier .legs i{display:block;width:28px;height:34px;background:linear-gradient(90deg,#344331,#65704d);border:2px solid #263329;border-radius:4px 4px 8px 8px}
+
+.bottom{position:absolute;bottom:0;left:0;width:100%;height:225px;background:linear-gradient(transparent,#07111caa);display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.gun{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);width:min(500px,82vw);height:180px;filter:drop-shadow(0 8px 9px #000)}
+.crosshair{position:absolute;z-index:8;width:34px;height:34px;pointer-events:none;transform:translate(-50%,-50%);border:2px solid var(--cyan);border-radius:50%;box-shadow:0 0 12px #5cf4ff88}
+.crosshair:before,.crosshair:after{content:"";position:absolute;background:var(--cyan);left:50%;top:50%;transform:translate(-50%,-50%)}
+.crosshair:before{width:48px;height:1px}.crosshair:after{height:48px;width:1px}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9}.flash.on{animation:flash .16s}@keyframes flash{50%{opacity:.45}}
+#overlay{position:absolute;inset:0;z-index:20;background:#050d17eF;display:flex;align-items:center;justify-content:center;cursor:default}
+.modal{width:min(500px,90vw);background:#101f2e;border:1px solid #5cf4ff66;border-radius:22px;padding:28px;text-align:center;box-shadow:0 20px 80px #000a}
+.modal h1{font-size:34px;margin:0 0 8px;color:var(--cyan)}.modal p{color:#b7cbd8;line-height:1.55}
+button{background:var(--lime);color:#07111c;border:0;border-radius:12px;padding:13px 25px;font-weight:1000;font-size:16px;cursor:pointer;margin-top:10px}
+#toast{position:absolute;z-index:10;top:40%;left:50%;transform:translate(-50%,-50%);font-weight:1000;font-size:30px;text-shadow:0 3px 12px #000;pointer-events:none}
+.muzzle{position:absolute;bottom:82px;left:50%;width:8px;height:8px;border-radius:50%;background:#fff;opacity:0;z-index:10;box-shadow:0 0 25px 12px #ffd36a}.muzzle.on{animation:muzzle .12s}@keyframes muzzle{50%{opacity:1}}
+@media(max-width:650px){.hud{top:auto;bottom:125px;left:8px;display:flex}.right{top:auto;bottom:125px;right:8px}.arena{inset:145px 0 205px}.top{top:8px}.stat{min-width:70px;padding:5px 8px}.stat b{font-size:15px}}
+</style>
+</head>
+<body>
+<div id="game">
+ <div class="hud"><div class="stat">SKOR<b id="score">0</b></div><div class="stat">SERİ<b id="streak">0</b></div><div class="stat">MAÇ SÜRESİ<b id="gameclock">01:00</b></div><div class="stat">CEPHANE<b id="ammo">∞</b></div></div>
+ <div class="right">BÖLÜM 1 · DOĞAL SAYILAR<br><span id="progress">Soru 1 / 10</span></div>
+ <div class="top"><div class="kicker">KIŞLA TALİMİ · 5. SINIF MATEMATİK</div><div class="question" id="question">Hazır mısın?</div><div class="sub">KIŞLA TALİMİ · 1 dakikalık görev · Doğru cevabı bul!</div><div style="height:5px;background:#ffffff22;border-radius:9px;margin-top:8px;overflow:hidden"><div id="timebar" style="height:100%;width:100%;background:#b8ff5c;transition:width .1s linear"></div></div></div>
+ <div class="arena" id="arena"></div>
+ <div class="crosshair" id="crosshair"></div><div class="flash" id="flash"></div><div class="muzzle" id="muzzle"></div><div id="toast"></div>
+ <div class="bottom">
+ <svg class="gun" viewBox="0 0 430 180" aria-label="Birinci şahıs yay ve ok">
+ <defs>
+  <linearGradient id="bowwood" x2="0" y2="1"><stop stop-color="#e3b46d"/><stop offset=".5" stop-color="#93602f"/><stop offset="1" stop-color="#4c2c19"/></linearGradient>
+  <linearGradient id="arrowmetal" x2="0" y2="1"><stop stop-color="#e5edf0"/><stop offset="1" stop-color="#65747a"/></linearGradient>
+ </defs>
+ <!-- Yayın kavisli kolları -->
+ <path d="M210 158 C95 142 48 93 82 20 C111 42 137 72 164 105" fill="none" stroke="#25180f" stroke-width="18" stroke-linecap="round"/>
+ <path d="M210 158 C95 142 48 93 82 20 C111 42 137 72 164 105" fill="none" stroke="url(#bowwood)" stroke-width="12" stroke-linecap="round"/>
+ <path d="M210 158 C325 142 372 93 338 20 C309 42 283 72 256 105" fill="none" stroke="#25180f" stroke-width="18" stroke-linecap="round"/>
+ <path d="M210 158 C325 142 372 93 338 20 C309 42 283 72 256 105" fill="none" stroke="url(#bowwood)" stroke-width="12" stroke-linecap="round"/>
+ <!-- Yay kirişi -->
+ <path d="M82 20 L210 158 L338 20" fill="none" stroke="#d7e1df" stroke-width="2.5"/>
+ <!-- Orta tutma bölümü -->
+ <path d="M190 105 Q210 97 230 105 L239 166 Q210 179 181 166 Z" fill="url(#bowwood)" stroke="#26180f" stroke-width="4"/>
+ <path d="M193 117 L227 117 M190 129 L230 129 M188 142 L232 142" stroke="#e4c28b" stroke-width="2" opacity=".55"/>
+ <!-- Ok, ortada hedefe doğru -->
+ <path d="M210 164 L210 4" stroke="#1c2529" stroke-width="7" stroke-linecap="round"/>
+ <path d="M210 164 L210 4" stroke="url(#arrowmetal)" stroke-width="4" stroke-linecap="round"/>
+ <path d="M210 3 L201 20 L210 16 L219 20 Z" fill="#c9d5d8" stroke="#34434a" stroke-width="2"/>
+ <path d="M210 147 L195 160 L207 158 L210 170 L213 158 L225 160 Z" fill="#9c3038" stroke="#431c20" stroke-width="2"/>
+ </svg>
+ </div>
+ <div id="overlay"><div class="modal"><h1>MAT OK</h1><p><b>Kışla talim sahasına hoş geldin, asker!</b><br>Karşındaki askerlerin başlarının üstünde farklı matematik cevapları var. Üstteki soruyu çöz, doğru cevabı taşıyan askeri fareyle nişan alıp tıklayarak seç. Toplam 60 saniyen var; her soru için ayrıca 9 saniye verilir. Yanlış cevap 25 puan götürür. Her doğru cevapta puan kazanırsın.</p><p>🪖 Kışlada talim · 🎯 Askerlerin başında cevaplar · ⌖ 1. şahıs nişan · ⏱ Zamanlı görev</p><button id="start">OYUNA BAŞLA</button></div></div>
+</div>
+<script>
+const bank=[
+ ["3 482 sayısında yüzler basamağındaki rakam kaçtır?",4,["3","4","8"]],
+ ["5 000 + 700 + 20 + 6 sayısı kaçtır?",5726,["5 726","5 762","5 276"]],
+ ["En büyük dört basamaklı doğal sayı kaçtır?",9999,["9 999","1 000","9 990"]],
+ ["8 305 sayısında 8 rakamının basamak değeri kaçtır?",8000,["800","8 000","80"]],
+ ["4 567 sayısının okunuşu hangisidir?",0,["Dört bin beş yüz altmış yedi","Dört yüz elli altı","Kırk beş bin altı yüz"]],
+ ["7 248 sayısında onlar basamağındaki rakam kaçtır?",4,["2","8","4"]],
+ ["6 321 ile 6 312 sayılarından hangisi büyüktür?",6321,["6 312","6 321","Eşit"]],
+ ["En küçük beş basamaklı doğal sayı kaçtır?",10000,["99 999","10 000","1 000"]],
+ ["9 486 sayısını en yakın yüzlüğe yuvarla.",9500,["9 400","9 500","9 000"]],
+ ["2 000 + 300 + 40 + 9 işleminin sonucu kaçtır?",2349,["2 439","2 349","2 304"]],
+ ["3 999'dan sonra gelen doğal sayı kaçtır?",4000,["3 998","4 000","4 009"]],
+ ["Aşağıdakilerden hangisi 5 600'den büyüktür?",5608,["5 086","5 608","5 060"]],
+ ["90° ölçüsündeki açıya ne ad verilir?","Dik açı",["Dar açı","Dik açı","Geniş açı"]],
+ ["90°'den küçük açılar hangi tür açıdır?","Dar açı",["Dar açı","Dik açı","Geniş açı"]],
+ ["90° ile 180° arasındaki açılar hangi tür açıdır?","Geniş açı",["Doğru açı","Dar açı","Geniş açı"]],
+ ["180° ölçüsündeki açıya ne ad verilir?","Doğru açı",["Dik açı","Doğru açı","Tam açı"]],
+ ["Bir tam açı kaç derecedir?","360°",["180°","90°","360°"]],
+ ["45° ölçüsündeki açı hangi tür açıdır?","Dar açı",["Geniş açı","Dar açı","Dik açı"]],
+ ["120° ölçüsündeki açı hangi tür açıdır?","Geniş açı",["Dar açı","Dik açı","Geniş açı"]],
+ ["İki ışının ortak başlangıç noktasına ne denir?","Köşe",["Kenar","Köşe","Doğru"]],
+ ["Bir dik açı kaç derecedir?","90°",["45°","90°","180°"]],
+ ["3 746 sayısında 7 rakamının basamak değeri kaçtır?","700",["70","700","7 000"]],
+ ["48 596 sayısını en yakın bine yuvarla.","49 000",["48 000","48 500","49 000"]],
+ ["6 × 100 000 + 3 × 1 000 + 8 × 10 + 2 işleminin sonucu kaçtır?","603 082",["630 082","603 802","603 082"]],
+ ["Bir açı 90°'den büyük, 180°'den küçüktür. Hangisi olabilir?","137°",["87°","137°","180°"]],
+ ["Bir doğru açıdan 35° küçük olan açı kaç derecedir?","145°",["155°","135°","145°"]],
+ ["2 450 + 3 875 işleminin sonucu kaçtır?","6 325",["6 225","6 325","6 425"]],
+ ["7 200 ÷ 100 işleminin sonucu kaçtır?","72",["720","72","7,2"]],
+ ["En yakın yüzlüğe yuvarlandığında 4 700 olan sayı hangisi olabilir?","4 681",["4 649","4 681","4 751"]],
+ ["Bir açının ölçüsü 3 tane dik açı kadardır. Kaç derecedir?","270°",["180°","270°","360°"]],
+ ["5, 0, 8, 2 rakamları birer kez kullanılarak yazılabilecek en büyük dört basamaklı sayı kaçtır?","8 520",["8 502","8 520","8 250"]],
+ ["12 345 sayısında 2 rakamının basamak değeri kaçtır?","2 000",["200","2 000","20 000"]]
+];
+let score=0,streak=0,index=0,round=0,current=null,playing=false,totalSeconds=60,gameTimer=null;
+const $=id=>document.getElementById(id);
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+let timerHandle=null, secondsLeft=9;
+function next(){
+ if(round>=10){end();return}
+ current=bank[Math.floor(Math.random()*bank.length)];
+ $('question').textContent=current[0];
+ $('progress').textContent=`Soru ${round+1} / 10`;
+ const correct=String(current[1]);
+ let opts=[correct,...current[2].filter(x=>x!==correct)];
+ const extras=["0","10","100","90°","180°","360°","1 000","2 500","5 000","4 500"];
+ for(const x of shuffle(extras)){if(opts.length>=4)break;if(!opts.includes(x))opts.push(x)}
+ opts=shuffle(opts.slice(0,4));
+ const arena=$('arena');arena.innerHTML='<div class="barracks-label">KIŞLA · TALİM SAHASI</div><div class="window left"></div><div class="window right"></div><div class="stripe"></div>';
+ const positions=[[13,18],[70,16],[37,47],[82,45]];
+ opts.forEach((v,i)=>{
+   let t=document.createElement('div');t.className='target';
+   t.style.left=`${positions[i][0]}%`;t.style.top=`${positions[i][1]}%`;
+   t.innerHTML=`<span class="num">${v}</span><div class="soldier"><div class="helmet"></div><div class="face"></div><div class="body"><span class="belt"></span></div><div class="legs"><i></i><i></i></div></div>`;
+   t.addEventListener('click',()=>shoot(v===correct,t));arena.appendChild(t)
+ });
+ round++;secondsLeft=9;$('timebar').style.width='100%';
+ clearInterval(timerHandle);
+ timerHandle=setInterval(()=>{
+   secondsLeft-=0.1;$('timebar').style.width=Math.max(0,secondsLeft/9*100)+'%';
+   if(secondsLeft<=0){
+     clearInterval(timerHandle);streak=0;$('streak').textContent=streak;
+     $('toast').textContent='SÜRE BİTTİ!';$('toast').style.color='#ff5b68';
+     $('arena').querySelectorAll('.target').forEach(t=>t.style.pointerEvents='none');
+     setTimeout(()=>{$('toast').textContent='';next()},650);
+   }
+ },100);
+}
+function shoot(ok,target){
+ if(!playing)return;clearInterval(timerHandle);
+ $('muzzle').classList.remove('on');void $('muzzle').offsetWidth;$('muzzle').classList.add('on');
+ $('flash').classList.remove('on');void $('flash').offsetWidth;$('flash').classList.add('on');
+ if(ok){score+=100+streak*10;streak++;$('toast').textContent='İSABET! +'+(100+(streak-1)*10);$('toast').style.color='#b8ff5c';}
+ else{streak=0;score=Math.max(0,score-25);$('toast').textContent='ISKA! -25';$('toast').style.color='#ff5b68';}
+ $('score').textContent=score;$('streak').textContent=streak;
+ $('arena').querySelectorAll('.target').forEach(t=>t.style.pointerEvents='none');
+ setTimeout(()=>{$('toast').textContent='';next()},650);
+}
+function end(){playing=false;clearInterval(timerHandle);clearInterval(gameTimer);$('overlay').style.display='flex';$('overlay').innerHTML=`<div class="modal"><h1>ANTRENMAN BİTTİ!</h1><p>60 saniyelik turun tamamlandı!<br>Toplam puanın</p><h1>${score}</h1><p>${score>=800?'Harika nişancı! Matematikte de hedefi tutturuyorsun.':'Güzel deneme! Bir tur daha çalışıp rekorunu kır.'}</p><button onclick="location.reload()">YENİDEN OYNA</button></div>`}
+$('start').onclick=()=>{
+ $('overlay').style.display='none';playing=true;totalSeconds=60;
+ $('gameclock').textContent='01:00';$('gameclock').style.color='white';
+ gameTimer=setInterval(()=>{
+   if(!playing){clearInterval(gameTimer);return}
+   totalSeconds--;
+   const m=String(Math.floor(totalSeconds/60)).padStart(2,'0');
+   const sec=String(totalSeconds%60).padStart(2,'0');
+   $('gameclock').textContent=`${m}:${sec}`;
+   if(totalSeconds<=10)$('gameclock').style.color='#ff5b68';
+   if(totalSeconds<=0){$('gameclock').textContent='00:00';end()}
+ },1000);
+ next()
+};
+document.addEventListener('mousemove',e=>{$('crosshair').style.left=e.clientX+'px';$('crosshair').style.top=e.clientY+'px'});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&playing){let t=document.elementFromPoint(parseFloat($('crosshair').style.left),parseFloat($('crosshair').style.top));if(t&&t.closest('.target'))t.closest('.target').click()}});
+</script>
+</div>
+</body>
+</html>

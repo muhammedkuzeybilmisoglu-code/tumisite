@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DOORS: Matematik Oteli 3D - Sonsuz Koridor</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Cinzel & Plus Jakarta Sans for vintage haunted hotel vibe -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            user-select: none;
+            background-color: #090605;
+        }
+        .hotel-font {
+            font-family: 'Cinzel', serif;
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        /* Subtle atmospheric vignette */
+        #vignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(0,0,0,0) 48%, rgba(8,4,2,0.88) 100%);
+            z-index: 10;
+            transition: background 0.25s ease;
+        }
+        .danger-vignette {
+            background: radial-gradient(circle, rgba(120,0,0,0.22) 30%, rgba(45,0,0,0.95) 100%) !important;
+        }
+        /* Minimalist DOORS-style center dot */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            border-radius: 9999px;
+            background: rgba(254, 243, 199, 0.85);
+            box-shadow: 0 0 8px rgba(251, 191, 36, 0.9);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+            transition: transform 0.12s ease, background 0.12s ease;
+        }
+        .crosshair-hover {
+            transform: translate(-50%, -50%) scale(2.1) !important;
+            background: rgba(251, 191, 36, 1) !important;
+        }
+        /* Vintage Brass & Mahogany Plaque */
+        .hotel-plaque {
+            background: linear-gradient(180deg, #291811 0%, #170d09 100%);
+            border: 3px solid #b45309;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85), inset 0 0 15px rgba(217, 119, 6, 0.25);
+        }
+        /* Screen shake on jumpscare catch */
+        @keyframes horrorShake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            15% { transform: translate(-10px, 6px) rotate(-2deg); }
+            30% { transform: translate(10px, -6px) rotate(2deg); }
+            45% { transform: translate(-8px, -5px) rotate(-1.5deg); }
+            60% { transform: translate(8px, 5px) rotate(1.5deg); }
+            75% { transform: translate(-4px, 3px) rotate(-1deg); }
+        }
+        .shake-screen {
+            animation: horrorShake 0.45s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Atmospheric Vignette -->
+    <div id="vignette"></div>
+
+    <!-- Center Crosshair -->
+    <div id="crosshair" class="hidden"></div>
+
+    <!-- Prompt when looking close at a door -->
+    <div id="interact-prompt" class="hidden fixed top-[56%] left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-black/75 border border-amber-500/70 text-amber-200 px-4 py-1.5 rounded-lg text-sm font-semibold tracking-wide shadow-lg">
+        [E] veya [Tıkla] Kapıyı Aç
+    </div>
+
+    <!-- Top HUD: Room Counter, Vintage Math Plaque, Flashlight Indicator -->
+    <div id="hud" class="hidden fixed top-0 left-0 w-full p-4 pointer-events-none z-20 flex flex-col items-center gap-2">
+        <div class="w-full max-w-5xl flex justify-between items-start gap-2">
+            <!-- Room Counter (ODA 001) -->
+            <div class="hotel-plaque px-4 py-2 rounded-xl text-amber-100">
+                <div class="text-[10px] uppercase tracking-[0.25em] text-amber-400/80 font-bold">Mevcut Oda</div>
+                <div id="room-display" class="text-2xl font-extrabold hotel-font text-amber-300 tracking-wider">ODA 001</div>
+            </div>
+
+            <!-- Math Question Plaque -->
+            <div class="hotel-plaque px-5 sm:px-9 py-3 rounded-2xl text-center max-w-xl">
+                <div class="text-[11px] uppercase tracking-[0.22em] text-amber-400/90 font-bold mb-0.5">
+                    5. Sınıf Açılar • Doğru Kapıyı Seç
+                </div>
+                <div id="question-text" class="text-lg sm:text-2xl font-extrabold text-amber-50 hotel-font tracking-wide leading-snug">
+                    89°'lik açı hangi açı çeşididir?
+                </div>
+            </div>
+
+            <!-- Flashlight Status -->
+            <div class="hotel-plaque px-4 py-2 rounded-xl text-amber-100 text-right">
+                <div class="text-[10px] uppercase tracking-[0.2em] text-amber-400/80 font-bold">El Feneri [F]</div>
+                <div id="flashlight-status" class="text-lg font-bold text-emerald-400">AÇIK 🔦</div>
+            </div>
+        </div>
+
+        <!-- Subtle Room Cleared Toast -->
+        <div id="toast-msg" class="opacity-0 transition-opacity duration-300 bg-amber-950/90 border border-amber-400 text-amber-200 px-5 py-1.5 rounded-full text-sm font-bold tracking-wide shadow-xl">
+            Kilit Açıldı... Sonraki Koridora İlerle!
+        </div>
+    </div>
+
+    <!-- Bottom Controls Hint -->
+    <div id="controls-hint" class="hidden fixed bottom-4 left-4 bg-black/70 border border-amber-900/60 text-amber-200/85 text-xs px-4 py-2 rounded-xl pointer-events-none z-20">
+        <span class="text-amber-400 font-bold">WASD:</span> Yürü &nbsp;|&nbsp;
+        <span class="text-amber-400 font-bold">Shift:</span> Hızlı Koş &nbsp;|&nbsp;
+        <span class="text-amber-400 font-bold">Fare:</span> Bak &nbsp;|&nbsp;
+        <span class="text-amber-400 font-bold">E / Tıkla:</span> Kapı Aç &nbsp;|&nbsp;
+        <span class="text-amber-400 font-bold">F:</span> El Feneri
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls" class="hidden fixed bottom-5 inset-x-5 flex justify-between items-end z-20 pointer-events-none sm:hidden">
+        <div class="grid grid-cols-3 gap-1.5 pointer-events-auto bg-black/60 border border-amber-800/50 p-2 rounded-2xl">
+            <div></div>
+            <button id="btn-up" class="w-12 h-12 bg-amber-950/90 active:bg-amber-700 border border-amber-600/50 rounded-xl font-bold text-amber-100 flex items-center justify-center text-lg">▲</button>
+            <div></div>
+            <button id="btn-left" class="w-12 h-12 bg-amber-950/90 active:bg-amber-700 border border-amber-600/50 rounded-xl font-bold text-amber-100 flex items-center justify-center text-lg">◀</button>
+            <button id="btn-down" class="w-12 h-12 bg-amber-950/90 active:bg-amber-700 border border-amber-600/50 rounded-xl font-bold text-amber-100 flex items-center justify-center text-lg">▼</button>
+            <button id="btn-right" class="w-12 h-12 bg-amber-950/90 active:bg-amber-700 border border-amber-600/50 rounded-xl font-bold text-amber-100 flex items-center justify-center text-lg">▶</button>
+        </div>
+        <div class="flex flex-col gap-2 pointer-events-auto">
+            <button id="btn-flash-mobile" class="w-14 h-14 rounded-full bg-amber-900/90 border-2 border-amber-400 text-amber-100 font-bold shadow-lg flex items-center justify-center text-xl">🔦</button>
+            <button id="btn-open-mobile" class="w-16 h-16 rounded-full bg-gradient-to-t from-amber-700 to-amber-500 border-2 border-amber-200 text-black font-extrabold shadow-xl flex items-center justify-center text-sm">AÇ</button>
+        </div>
+    </div>
+
+    <!-- Start Screen ("Otele Gir") -->
+    <div id="start-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 z-30">
+        <div class="hotel-plaque max-w-lg w-full rounded-2xl p-7 sm:p-9 text-center text-amber-100">
+            <div class="text-xs uppercase tracking-[0.35em] text-amber-400 font-bold mb-2">
+                SONSUZ KORİDOR • 5. SINIF AÇILAR (2026)
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-extrabold text-amber-50 mb-4 hotel-font tracking-wide">
+                DOORS: AÇILAR
+            </h1>
+            <p class="text-amber-200/85 text-sm sm:text-base mb-6 leading-relaxed">
+                Karanlık otelin sonsuz koridorlarında ilerlemek için <strong>5. sınıf açılar</strong> sorusunu çöz ve doğru cevabın yazdığı ahşap kapıyı aç.
+            </p>
+
+            <div class="bg-black/50 border border-amber-800/70 rounded-xl p-4 mb-6 text-left text-xs sm:text-sm text-amber-200/90 space-y-1.5">
+                <div>👁️ Yanlış kapıyı açarsan gizemli otel muhafızları (<strong>Gözcü</strong>, <strong>Fırtına Ruhu</strong> veya <strong>Pelerinli Fısıltı</strong>) koridorda seni takip eder ve yakalarsa şaşırtıcı bir <strong>Jumpscare</strong> yapar!</div>
+                <div>🏃 <span class="text-amber-400 font-bold">Shift</span> ile hızlı koşabilir, <span class="text-amber-400 font-bold">F</span> ile pirinç el fenerini açıp kapatabilirsin.</div>
+            </div>
+
+            <button id="start-btn" class="w-full py-4 px-6 bg-gradient-to-r from-amber-700 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-500 border-2 border-amber-300 text-amber-50 text-xl font-extrabold rounded-xl shadow-2xl transition-all hotel-font tracking-widest cursor-pointer">
+                OTELE GİR
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over Screen ("Oda X'te Yakalandın") -->
+    <div id="gameover-modal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-30">
+        <div class="hotel-plaque max-w-md w-full rounded-2xl p-7 text-center border-red-800">
+            <div class="text-xs uppercase tracking-[0.3em] text-red-400 font-bold mb-1">KARANLIK SENİ YAKALADI</div>
+            <h2 id="caught-title" class="text-2xl sm:text-3xl font-extrabold text-red-500 mb-2 hotel-font">
+                Oda 001'de Yakalandın
+            </h2>
+            <p id="monster-desc" class="text-amber-100/90 text-base font-semibold mb-5">
+                Gözcü gölgelerin arasından üzerine atıldı!
+            </p>
+
+            <div class="bg-black/60 border border-amber-900/70 rounded-xl p-4 mb-6 space-y-2">
+                <div class="text-xs uppercase tracking-wider text-amber-400/80">Doğru Kapı Cevabı</div>
+                <div id="correct-reveal" class="text-lg font-extrabold text-emerald-400 hotel-font">
+                    Dar Açı
+                </div>
+                <div class="border-t border-amber-900/50 pt-2 flex justify-around text-xs text-amber-200/80">
+                    <span>Ulaşılan Oda: <strong id="final-room" class="text-amber-300">001</strong></span>
+                    <span>Rekor: <strong id="best-room" class="text-amber-300">001</strong></span>
+                </div>
+            </div>
+
+            <button id="restart-btn" class="w-full py-3.5 px-6 bg-gradient-to-r from-red-900 via-red-800 to-red-900 hover:from-red-800 hover:to-red-700 border-2 border-red-400 text-amber-50 text-lg font-extrabold rounded-xl shadow-xl transition-all hotel-font tracking-wider cursor-pointer">
+                TEKRAR DENE
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * DOORS: AÇILAR OTELİ 3D - SONSUZ KORİDOR (5. SINIF 2026)
+         * Single-file Three.js + Web Audio API atmospheric horror-math FPS
+         */
+
+        // --- WEB AUDIO API: ATMOSPHERIC HOTEL DRONE, CREAKS, CHIMES & SLOW CHASE ---
+        class HotelAudio {
+            constructor() {
+                this.ctx = null;
+                this.ambientGain = null;
+                this.stepTimer = 0;
+                this.chaseBeatTimer = 0;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                    this.startAmbientDrone();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            startAmbientDrone() {
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                this.ambientGain = this.ctx.createGain();
+
+                osc1.type = 'sawtooth';
+                osc1.frequency.value = 55;
+                osc2.type = 'sine';
+                osc2.frequency.value = 82.4;
+
+                filter.type = 'lowpass';
+                filter.frequency.value = 140;
+
+                this.ambientGain.gain.value = 0.08;
+
+                osc1.connect(filter);
+                osc2.connect(filter);
+                filter.connect(this.ambientGain);
+                this.ambientGain.connect(this.ctx.destination);
+
+                osc1.start();
+                osc2.start();
+            }
+            playFootstep() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(95 + Math.random() * 20, now);
+                osc.frequency.exponentialRampToValueAtTime(38, now + 0.09);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 0.09);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+            playMonsterStep(proximityRatio) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(68, now);
+                osc.frequency.exponentialRampToValueAtTime(28, now + 0.24);
+                const vol = Math.min(0.24, 0.06 + proximityRatio * 0.18);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.002, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+            playFlashlightClick() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(1200, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.03);
+                gain.gain.setValueAtTime(0.09, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.03);
+            }
+            playDoorCreak() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(210, now);
+                osc.frequency.linearRampToValueAtTime(340, now + 0.22);
+                osc.frequency.linearRampToValueAtTime(185, now + 0.55);
+                gain.gain.setValueAtTime(0.07, now);
+                gain.gain.exponentialRampToValueAtTime(0.002, now + 0.58);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.58);
+            }
+            playCorrectChime() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [880, 1318.5].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+                    gain.gain.setValueAtTime(0.16, now + idx * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.9);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.12);
+                    osc.stop(now + idx * 0.12 + 0.9);
+                });
+            }
+            playEntityStinger() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [146.8, 174.6, 220, 293.6].forEach(freq => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq * 1.25, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.75, now + 0.65);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.7);
+                });
+            }
+            playJumpscareBoo() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [196, 207.6, 392, 587.3].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = i % 2 === 0 ? 'sawtooth' : 'triangle';
+                    osc.frequency.setValueAtTime(freq * 1.35, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.52);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.55);
+                });
+            }
+        }
+        const audio = new HotelAudio();
+
+        // --- GAME STATE ---
+        const state = {
+            isPlaying: false,
+            roomNumber: 1,
+            bestRoom: 1,
+            flashlightOn: true,
+            yaw: 0,
+            pitch: 0,
+            keys: { forward: false, backward: false, left: false, right: false, sprint: false },
+            bobTimer: 0,
+            hoveredDoor: null,
+            activeEntity: null,
+            entityAttacking: false,
+            jumpscareActive: false,
+            jumpscareTimer: 0,
+            roomSegments: [],
+            // Yatay geçiş animasyonu state'leri
+            doorTransition: {
+                active: false,
+                timer: 0,
+                duration: 0.85,
+                startX: 0,
+                targetX: 0,
+                startZ: 0,
+                targetZ: 0
+            },
+            recoilAnim: {
+                active: false,
+                timer: 0,
+                duration: 0.75,
+                backOffset: 0,
+                fovBoost: 0
+            }
+        };
+
+        // --- THREE.JS SCENE SETUP ---
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b0705);
+        scene.fog = new THREE.FogExp2(0x0b0705, 0.048);
+
+        const BASE_FOV = 70;
+        const camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, 0.1, 90);
+        scene.add(camera);
+
+        const ambientLight = new THREE.AmbientLight(0x472a18, 0.65);
+        scene.add(ambientLight);
+
+        // --- FIRST-PERSON BRASS FLASHLIGHT ---
+        const flashlightGroup = new THREE.Group();
+        const handleMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.032, 0.036, 0.24, 16),
+            new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.8, roughness: 0.25 })
+        );
+        handleMesh.rotation.x = Math.PI / 2;
+        flashlightGroup.add(handleMesh);
+
+        const bezelMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.048, 0.034, 0.07, 16),
+            new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.2 })
+        );
+        bezelMesh.rotation.x = Math.PI / 2;
+        bezelMesh.position.z = -0.14;
+        flashlightGroup.add(bezelMesh);
+
+        const lensMesh = new THREE.Mesh(
+            new THREE.CircleGeometry(0.042, 16),
+            new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
+        );
+        lensMesh.position.z = -0.176;
+        lensMesh.rotation.y = Math.PI;
+        flashlightGroup.add(lensMesh);
+
+        flashlightGroup.position.set(0.28, -0.24, -0.42);
+        camera.add(flashlightGroup);
+
+        const spotLight = new THREE.SpotLight(0xffedd5, 2.8, 34, Math.PI / 5.2, 0.45, 1.1);
+        spotLight.position.set(0.25, -0.2, -0.35);
+        spotLight.target.position.set(0, -0.15, -10);
+        spotLight.castShadow = true;
+        spotLight.shadow.mapSize.width = 1024;
+        spotLight.shadow.mapSize.height = 1024;
+        camera.add(spotLight);
+        camera.add(spotLight.target);
+
+        // --- PROCEDURAL VINTAGE HOTEL TEXTURES ---
+        function createCarpetTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#450a0a';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(16, 0, 224, 256);
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(128, 16);
+            ctx.lineTo(208, 128);
+            ctx.lineTo(128, 240);
+            ctx.lineTo(48, 128);
+            ctx.closePath();
+            ctx.stroke();
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 6);
+            return tex;
+        }
+
+        function createWainscotingWallTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#291711';
+            ctx.fillRect(0, 0, 256, 145);
+            ctx.fillStyle = '#361f17';
+            for (let x = 0; x < 256; x += 32) {
+                ctx.fillRect(x, 0, 12, 145);
+            }
+            ctx.fillStyle = '#5c341d';
+            ctx.fillRect(0, 140, 256, 12);
+            ctx.fillStyle = '#3b1e10';
+            ctx.fillRect(0, 152, 256, 104);
+            ctx.strokeStyle = '#241108';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(14, 164, 104, 80);
+            ctx.strokeRect(138, 164, 104, 80);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            tex.repeat.set(4, 1);
+            return tex;
+        }
+
+        function createDoorWoodTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#4a2511';
+            ctx.fillRect(0, 0, 256, 512);
+            ctx.strokeStyle = '#291206';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(28, 36, 200, 190);
+            ctx.strokeRect(28, 260, 200, 210);
+            ctx.strokeStyle = '#783f1d';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(36, 44, 184, 174);
+            ctx.strokeRect(36, 268, 184, 194);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createBrassPlaqueTexture(topLabel, mainValue, isDoorPlate = true) {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#1c0f0a';
+            ctx.fillRect(0, 0, 512, 256);
+
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 14;
+            ctx.strokeRect(12, 12, 488, 232);
+
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(24, 24, 464, 208);
+
+            if (topLabel) {
+                ctx.fillStyle = '#fbbf24';
+                ctx.font = 'bold 30px "Cinzel", serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(topLabel, 256, 66);
+            }
+
+            const strVal = mainValue.toString();
+            let fontSize = isDoorPlate ? 110 : 84;
+            if (isDoorPlate) {
+                if (strVal.length > 14) fontSize = 48;
+                else if (strVal.length > 10) fontSize = 58;
+                else if (strVal.length > 6) fontSize = 74;
+            }
+
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = `bold ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(strVal, 256, topLabel ? 158 : 134);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        const sharedMaterials = {
+            carpet: new THREE.MeshStandardMaterial({ map: createCarpetTexture(), roughness: 0.85 }),
+            wall: new THREE.MeshStandardMaterial({ map: createWainscotingWallTexture(), roughness: 0.65 }),
+            ceiling: new THREE.MeshStandardMaterial({ color: 0x1a0f0a, roughness: 0.8 }),
+            woodTrim: new THREE.MeshStandardMaterial({ color: 0x2b1409, roughness: 0.5 }),
+            doorWood: new THREE.MeshStandardMaterial({ map: createDoorWoodTexture(), roughness: 0.45 }),
+            brass: new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.2 }),
+            frameGold: new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.6, roughness: 0.35 })
+        };
+
+        // --- 5. SINIF 2026 AÇILAR KONUSU SORU ÜRETİCİ ---
+        function generateAnglesQuestion() {
+            const category = Math.floor(Math.random() * 4);
+            let text = '';
+            let answer = '';
+            let wrongAnswer = '';
+
+            if (category === 0) {
+                const subType = Math.floor(Math.random() * 5);
+                if (subType === 0) {
+                    const deg = Math.floor(Math.random() * 78) + 10;
+                    text = `${deg}°'lik açı hangi açı çeşididir?`;
+                    answer = 'Dar Açı';
+                    wrongAnswer = Math.random() < 0.5 ? 'Geniş Açı' : 'Dik Açı';
+                } else if (subType === 1) {
+                    text = `Ölçüsü tam 90° olan açıya ne ad verilir?`;
+                    answer = 'Dik Açı';
+                    wrongAnswer = Math.random() < 0.5 ? 'Dar Açı' : 'Doğru Açı';
+                } else if (subType === 2) {
+                    const deg = Math.floor(Math.random() * 82) + 95;
+                    text = `${deg}°'lik açı hangi açı çeşididir?`;
+                    answer = 'Geniş Açı';
+                    wrongAnswer = Math.random() < 0.5 ? 'Dar Açı' : 'Doğru Açı';
+                } else if (subType === 3) {
+                    text = `Ölçüsü 180° olan dümdüz açı çeşidi nedir?`;
+                    answer = 'Doğru Açı';
+                    wrongAnswer = Math.random() < 0.5 ? 'Tam Açı' : 'Geniş Açı';
+                } else {
+                    text = `Bir tam tur dönen 360°'lik açı nedir?`;
+                    answer = 'Tam Açı';
+                    wrongAnswer = Math.random() < 0.5 ? 'Doğru Açı' : 'Geniş Açı';
+                }
+            } else if (category === 1) {
+                if (Math.random() < 0.5) {
+                    const a = (Math.floor(Math.random() * 14) + 2) * 5;
+                    const ans = 90 - a;
+                    text = `Dik açıyı (90°) tamamlayan açılardan biri ${a}° ise diğeri kaçtır?`;
+                    answer = `${ans}°`;
+                    const wrong = ans + (Math.random() < 0.5 ? 10 : -10);
+                    wrongAnswer = `${wrong === ans || wrong <= 0 ? ans + 15 : wrong}°`;
+                } else {
+                    const a = (Math.floor(Math.random() * 26) + 4) * 5;
+                    const ans = 180 - a;
+                    text = `Doğru açı (180°) üzerindeki bir açı ${a}° ise komşusu kaç derecedir?`;
+                    answer = `${ans}°`;
+                    const wrong = ans + (Math.random() < 0.5 ? 10 : -10);
+                    wrongAnswer = `${wrong === ans || wrong <= 0 ? ans + 20 : wrong}°`;
+                }
+            } else if (category === 2) {
+                const sub = Math.floor(Math.random() * 3);
+                if (sub === 0) {
+                    const a1 = (Math.floor(Math.random() * 7) + 4) * 10;
+                    const a2 = (Math.floor(Math.random() * 5) + 3) * 10;
+                    const a3 = 180 - (a1 + a2);
+                    text = `İki iç açısı ${a1}° ve ${a2}° olan üçgenin 3. açısı kaç derecedir?`;
+                    answer = `${a3}°`;
+                    wrongAnswer = `${a3 + 10}°`;
+                } else if (sub === 1) {
+                    text = `Eşkenar üçgenin bir iç açısı kaç derecedir?`;
+                    answer = `60°`;
+                    wrongAnswer = `90°`;
+                } else {
+                    text = `Kare veya dikdörtgenin her bir iç açısı kaç derecedir?`;
+                    answer = `90°`;
+                    wrongAnswer = `180°`;
+                }
+            } else {
+                const clocks = [
+                    { q: 'Saat tam 03:00 iken akrep ile yelkovan arasındaki açı nedir?', a: 'Dik Açı (90°)', w: 'Dar Açı (60°)' },
+                    { q: 'Saat tam 06:00 iken akrep ile yelkovan arasındaki açı nedir?', a: 'Doğru Açı (180°)', w: 'Dik Açı (90°)' },
+                    { q: 'Saat tam 02:00 iken akrep ile yelkovan arasındaki açı çeşidi nedir?', a: 'Dar Açı', w: 'Geniş Açı' },
+                    { q: 'Saat tam 04:00 iken akrep ile yelkovan arasındaki açı çeşidi nedir?', a: 'Geniş Açı', w: 'Dar Açı' },
+                    { q: 'Saat tam 09:00 iken akrep ile yelkovan arasındaki açı kaç derecedir?', a: '90°', w: '120°' }
+                ];
+                const pick = clocks[Math.floor(Math.random() * clocks.length)];
+                text = pick.q;
+                answer = pick.a;
+                wrongAnswer = pick.w;
+            }
+
+            const correctSide = Math.random() < 0.5 ? 'left' : 'right';
+
+            return {
+                text,
+                fullText: `${text} → ${answer}`,
+                answer,
+                wrongAnswer,
+                correctSide
+            };
+        }
+
+        // --- 3 PEGI-12 STYLIZED MYSTERY HOTEL ENTITIES ---
+        const entityTemplates = [
+            {
+                name: 'Fenerli Gözcü (The Watcher)',
+                desc: 'Fenerli Gözcü pelerinini savurarak sol/sağ çaprazdan yatay olarak üzerine atıldı!',
+                build: (side) => {
+                    const g = new THREE.Group();
+                    const cloakMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.55, metalness: 0.2 });
+                    const trimMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.7 });
+
+                    const cloak = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 2.8, 20), cloakMat);
+                    cloak.position.y = 1.5;
+                    cloak.castShadow = true;
+                    g.add(cloak);
+
+                    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.11, 12, 24), trimMat);
+                    collar.rotation.x = Math.PI / 2;
+                    collar.position.y = 2.85;
+                    g.add(collar);
+
+                    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 20), cloakMat);
+                    hood.position.y = 3.25;
+                    g.add(hood);
+
+                    const hatCone = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.75, 16), cloakMat);
+                    hatCone.position.y = 3.82;
+                    g.add(hatCone);
+
+                    const arms = [];
+                    [-1, 1].forEach(armSide => {
+                        const armPivot = new THREE.Group();
+                        armPivot.position.set(armSide * 0.68, 2.55, 0.1);
+                        const sleeve = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.1, 14), cloakMat);
+                        sleeve.position.set(0, -0.4, 0.35);
+                        sleeve.rotation.x = Math.PI / 3;
+                        armPivot.add(sleeve);
+
+                        const handOrb = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.14, 14, 14),
+                            new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+                        );
+                        handOrb.position.set(0, -0.85, 0.82);
+                        armPivot.add(handOrb);
+
+                        g.add(armPivot);
+                        arms.push(armPivot);
+                    });
+
+                    const eyeOrbs = [];
+                    const eyeConfigs = [
+                        [-0.18, 3.28, 0.48, 0.13, 0xfef08a],
+                        [0.18, 3.28, 0.48, 0.13, 0xfef08a],
+                        [0, 3.52, 0.44, 0.09, 0x38bdf8]
+                    ];
+                    eyeConfigs.forEach(([x, y, z, r, col], idx) => {
+                        const eyeGroup = new THREE.Group();
+                        const sclera = new THREE.Mesh(
+                            new THREE.SphereGeometry(r, 16, 16),
+                            new THREE.MeshBasicMaterial({ color: col })
+                        );
+                        const pupil = new THREE.Mesh(
+                            new THREE.SphereGeometry(r * 0.45, 12, 12),
+                            new THREE.MeshBasicMaterial({ color: 0x0f172a })
+                        );
+                        pupil.position.z = r * 0.82;
+                        eyeGroup.add(sclera, pupil);
+                        eyeGroup.position.set(x, y, z);
+                        eyeGroup.userData = { baseX: x, baseY: y, phase: idx * 1.2 };
+                        g.add(eyeGroup);
+                        eyeOrbs.push(eyeGroup);
+                    });
+
+                    const auraLight = new THREE.PointLight(0xf59e0b, 1.6, 8);
+                    auraLight.position.set(0, 2.6, 0.9);
+                    g.add(auraLight);
+
+                    g.userData.animate = (t, isJump, jumpSide) => {
+                        const spd = isJump ? 22 : 3.5;
+                        hood.rotation.y = (jumpSide === 'left' ? 1.0 : -1.0) * (isJump ? 0.9 : 0) + Math.sin(t * spd) * 0.4;
+                        hood.rotation.z = isJump ? Math.sin(t * 18) * 0.35 : 0;
+                        arms[0].rotation.x = isJump ? -1.2 + Math.sin(t * 30) * 0.4 : Math.sin(t * 4) * 0.25;
+                        arms[1].rotation.x = isJump ? -1.2 - Math.sin(t * 30) * 0.4 : -Math.sin(t * 4) * 0.25;
+                        eyeOrbs.forEach(eo => {
+                            eo.scale.setScalar(isJump ? 1.7 + Math.sin(t * 25) * 0.35 : 1.0);
+                            eo.position.y = eo.userData.baseY + Math.sin(t * 6 + eo.userData.phase) * 0.07;
+                        });
+                    };
+                    return g;
+                }
+            },
+            {
+                name: 'Fırtına Ruhu (Rush)',
+                desc: 'Yuvarlak Fırtına Ruhu üzerine doğrudan atılarak seni yakaladı!',
+                build: (side) => {
+                    const g = new THREE.Group();
+                    const cloudMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+
+                    const spiritCore = new THREE.Mesh(new THREE.SphereGeometry(0.92, 24, 24), cloudMat);
+                    spiritCore.scale.set(1.0, 1.12, 0.95);
+                    spiritCore.position.y = 2.05;
+                    spiritCore.castShadow = true;
+                    g.add(spiritCore);
+
+                    const mouthPivot = new THREE.Group();
+                    mouthPivot.position.set(0, 1.72, 0.84);
+                    const mouthMesh = new THREE.Mesh(
+                        new THREE.TorusGeometry(0.32, 0.08, 12, 24),
+                        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+                    );
+                    mouthPivot.add(mouthMesh);
+                    g.add(mouthPivot);
+
+                    const cloudPuffs = [];
+                    for (let i = 0; i < 10; i++) {
+                        const puff = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.36 + (i % 3) * 0.1, 14, 14),
+                            new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.82, roughness: 0.85 })
+                        );
+                        const angle = (i / 10) * Math.PI * 2;
+                        puff.userData = { angle, radius: 1.05 + (i % 2) * 0.2 };
+                        puff.position.set(Math.cos(angle) * 1.05, 2.05 + Math.sin(angle) * 0.85, -0.1);
+                        g.add(puff);
+                        cloudPuffs.push(puff);
+                    }
+
+                    [-0.32, 0.32].forEach(xOff => {
+                        const eye = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.22, 16, 16),
+                            new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+                        );
+                        eye.position.set(xOff, 2.25, 0.76);
+                        const pupil = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.09, 12, 12),
+                            new THREE.MeshBasicMaterial({ color: 0x0284c7 })
+                        );
+                        pupil.position.set(xOff, 2.25, 0.94);
+                        g.add(eye, pupil);
+                    });
+
+                    const rushLight = new THREE.PointLight(0x38bdf8, 1.6, 8);
+                    rushLight.position.set(0, 2.1, 1.0);
+                    g.add(rushLight);
+
+                    g.userData.animate = (t, isJump, jumpSide) => {
+                        const spinSpeed = isJump ? 24.0 : 2.5;
+                        spiritCore.position.y = 2.05 + Math.sin(t * 6) * 0.12;
+                        spiritCore.rotation.y = t * spinSpeed;
+                        spiritCore.rotation.z = isJump ? Math.sin(t * 20) * 0.6 : 0;
+                        mouthPivot.scale.setScalar(isJump ? 2.2 + Math.sin(t * 35) * 0.6 : 0.85);
+                        cloudPuffs.forEach((orb, idx) => {
+                            const a = orb.userData.angle + t * (isJump ? 24.0 : 2.5);
+                            orb.position.x = Math.cos(a) * (isJump ? 2.1 : orb.userData.radius);
+                            orb.position.y = 2.05 + Math.sin(a * 2) * (isJump ? 1.6 : 0.82);
+                            orb.position.z = Math.sin(a) * (isJump ? 2.1 : orb.userData.radius);
+                        });
+                    };
+                    return g;
+                }
+            },
+            {
+                name: 'Pelerinli Fısıltı (Screech)',
+                desc: 'Pelerinli Fısıltı devasa ağzını açarak tutup seni yuttu!',
+                build: (side) => {
+                    const g = new THREE.Group();
+                    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2e1065, roughness: 0.4, metalness: 0.2 });
+
+                    const core = new THREE.Mesh(new THREE.SphereGeometry(0.84, 24, 24), bodyMat);
+                    core.position.y = 1.95;
+                    core.castShadow = true;
+                    g.add(core);
+
+                    const tentacles = [];
+                    for (let i = 0; i < 6; i++) {
+                        const angle = (i / 6) * Math.PI * 2;
+                        const tPivot = new THREE.Group();
+                        tPivot.position.set(Math.cos(angle) * 0.68, 1.95 + Math.sin(angle) * 0.68, 0);
+                        tPivot.rotation.z = angle - Math.PI / 2;
+
+                        const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.75, 12), bodyMat);
+                        seg1.position.y = 0.38;
+                        tPivot.add(seg1);
+
+                        const tipPivot = new THREE.Group();
+                        tipPivot.position.y = 0.75;
+                        const seg2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), bodyMat);
+                        seg2.position.y = 0.15;
+                        tipPivot.add(seg2);
+                        tPivot.add(tipPivot);
+
+                        g.add(tPivot);
+                        tentacles.push({ root: tPivot, tip: tipPivot, baseAngle: angle - Math.PI / 2, phase: i * 0.9 });
+                    }
+
+                    [-0.28, 0.28].forEach(xOff => {
+                        const eye = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.21, 16, 16),
+                            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                        );
+                        eye.position.set(xOff, 2.08, 0.74);
+                        const pupil = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.09, 12, 12),
+                            new THREE.MeshBasicMaterial({ color: 0x1e1b4b })
+                        );
+                        pupil.position.set(xOff, 2.08, 0.91);
+                        g.add(eye, pupil);
+                    });
+
+                    const mouth = new THREE.Mesh(
+                        new THREE.TorusGeometry(0.32, 0.065, 12, 20, Math.PI),
+                        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+                    );
+                    mouth.position.set(0, 1.82, 0.78);
+                    mouth.rotation.z = Math.PI;
+                    g.add(mouth);
+
+                    const screechLight = new THREE.PointLight(0xa855f7, 1.5, 8);
+                    screechLight.position.set(0, 2.0, 1.0);
+                    g.add(screechLight);
+
+                    g.userData.animate = (t, isJump, jumpSide) => {
+                        const pulseFreq = isJump ? 26 : 4.5;
+                        core.position.y = 1.95 + Math.sin(t * pulseFreq) * (isJump ? 0.35 : 0.14);
+                        core.scale.setScalar(isJump ? 1.4 + Math.sin(t * 30) * 0.3 : 1.0);
+                        tentacles.forEach((tn, idx) => {
+                            tn.root.rotation.z = tn.baseAngle + (jumpSide === 'left' ? 0.5 : -0.5) + Math.sin(t * (isJump ? 24 : 4) + tn.phase) * (isJump ? 1.3 : 0.35);
+                            tn.tip.rotation.x = (isJump ? 1.3 : 0.3) + Math.cos(t * 12 + tn.phase) * 0.5;
+                        });
+                    };
+                    return g;
+                }
+            }
+        ];
+
+        // --- INFINITE CORRIDOR SEGMENT BUILDER ---
+        const SEGMENT_LENGTH = 18;
+        const ROOM_WIDTH = 10;
+        const ROOM_HEIGHT = 4.6;
+
+        function createCorridorSegment(roomNum, zStart) {
+            const group = new THREE.Group();
+            group.position.z = zStart;
+
+            const mathData = generateAnglesQuestion();
+            const roomCode = String(roomNum).padStart(3, '0');
+
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(ROOM_WIDTH, SEGMENT_LENGTH),
+                sharedMaterials.carpet
+            );
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set(0, 0, -SEGMENT_LENGTH / 2);
+            floor.receiveShadow = true;
+            group.add(floor);
+
+            const ceiling = new THREE.Mesh(
+                new THREE.PlaneGeometry(ROOM_WIDTH, SEGMENT_LENGTH),
+                sharedMaterials.ceiling
+            );
+            ceiling.rotation.x = Math.PI / 2;
+            ceiling.position.set(0, ROOM_HEIGHT, -SEGMENT_LENGTH / 2);
+            group.add(ceiling);
+
+            const leftWall = new THREE.Mesh(
+                new THREE.BoxGeometry(0.5, ROOM_HEIGHT, SEGMENT_LENGTH),
+                sharedMaterials.wall
+            );
+            leftWall.position.set(-ROOM_WIDTH / 2 - 0.25, ROOM_HEIGHT / 2, -SEGMENT_LENGTH / 2);
+            leftWall.receiveShadow = true;
+            group.add(leftWall);
+
+            const rightWall = new THREE.Mesh(
+                new THREE.BoxGeometry(0.5, ROOM_HEIGHT, SEGMENT_LENGTH),
+                sharedMaterials.wall
+            );
+            rightWall.position.set(ROOM_WIDTH / 2 + 0.25, ROOM_HEIGHT / 2, -SEGMENT_LENGTH / 2);
+            rightWall.receiveShadow = true;
+            group.add(rightWall);
+
+            [-5.5, -11.5].forEach((zOff, idx) => {
+                const side = idx % 2 === 0 ? -1 : 1;
+                const frame = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.12, 1.5, 2.0),
+                    sharedMaterials.frameGold
+                );
+                frame.position.set(side * (ROOM_WIDTH / 2 - 0.05), 2.4, zOff);
+                group.add(frame);
+
+                const canvasArt = new THREE.Mesh(
+                    new THREE.PlaneGeometry(1.75, 1.25),
+                    new THREE.MeshStandardMaterial({ color: idx === 0 ? 0x3b1d14 : 0x1e293b, roughness: 0.7 })
+                );
+                canvasArt.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+                canvasArt.position.set(side * (ROOM_WIDTH / 2 - 0.12), 2.4, zOff);
+                group.add(canvasArt);
+            });
+
+            const lightFixture = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.35, 0.18, 0.28, 12),
+                sharedMaterials.brass
+            );
+            lightFixture.position.set(0, ROOM_HEIGHT - 0.15, -SEGMENT_LENGTH / 2);
+            group.add(lightFixture);
+
+            const bulbMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.16, 12, 12),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+            );
+            bulbMesh.position.set(0, ROOM_HEIGHT - 0.34, -SEGMENT_LENGTH / 2);
+            group.add(bulbMesh);
+
+            const roomLight = new THREE.PointLight(0xf59e0b, 1.45, 17, 1.6);
+            roomLight.position.set(0, ROOM_HEIGHT - 0.65, -SEGMENT_LENGTH / 2);
+            group.add(roomLight);
+
+            const wallZ = -SEGMENT_LENGTH;
+            const pLeft = new THREE.Mesh(new THREE.BoxGeometry(1.7, ROOM_HEIGHT, 0.7), sharedMaterials.wall);
+            pLeft.position.set(-4.15, ROOM_HEIGHT / 2, wallZ);
+            group.add(pLeft);
+
+            const pCenter = new THREE.Mesh(new THREE.BoxGeometry(1.4, ROOM_HEIGHT, 0.7), sharedMaterials.wall);
+            pCenter.position.set(0, ROOM_HEIGHT / 2, wallZ);
+            group.add(pCenter);
+
+            const pRight = new THREE.Mesh(new THREE.BoxGeometry(1.7, ROOM_HEIGHT, 0.7), sharedMaterials.wall);
+            pRight.position.set(4.15, ROOM_HEIGHT / 2, wallZ);
+            group.add(pRight);
+
+            const pTop = new THREE.Mesh(new THREE.BoxGeometry(ROOM_WIDTH, 1.2, 0.7), sharedMaterials.woodTrim);
+            pTop.position.set(0, ROOM_HEIGHT - 0.6, wallZ);
+            group.add(pTop);
+
+            const roomHeaderSign = new THREE.Mesh(
+                new THREE.PlaneGeometry(2.3, 0.75),
+                new THREE.MeshBasicMaterial({ map: createBrassPlaqueTexture(null, `ODA ${roomCode}`, false) })
+            );
+            roomHeaderSign.position.set(0, 3.92, wallZ + 0.37);
+            group.add(roomHeaderSign);
+
+            const doorsObj = {};
+            ['left', 'right'].forEach(side => {
+                const doorW = 2.6;
+                const doorH = 3.4;
+                const pivot = new THREE.Group();
+                const hingeX = side === 'left' ? -3.3 : 3.3;
+                pivot.position.set(hingeX, 0, wallZ);
+                group.add(pivot);
+
+                const doorMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(doorW, doorH, 0.22),
+                    sharedMaterials.doorWood
+                );
+                doorMesh.position.set(side === 'left' ? doorW / 2 : -doorW / 2, doorH / 2, 0);
+                doorMesh.castShadow = true;
+                doorMesh.receiveShadow = true;
+                pivot.add(doorMesh);
+
+                const knob = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.11, 14, 14),
+                    sharedMaterials.brass
+                );
+                knob.position.set(side === 'left' ? doorW - 0.28 : -(doorW - 0.28), 1.55, 0.16);
+                pivot.add(knob);
+
+                const ansVal = mathData.correctSide === side ? mathData.answer : mathData.wrongAnswer;
+                const plaque = new THREE.Mesh(
+                    new THREE.PlaneGeometry(2.05, 1.02),
+                    new THREE.MeshBasicMaterial({ map: createBrassPlaqueTexture(`KAPI ${roomCode}`, ansVal, true) })
+                );
+                plaque.position.set(side === 'left' ? doorW / 2 : -doorW / 2, 2.35, 0.13);
+                pivot.add(plaque);
+
+                const doorEntry = {
+                    side,
+                    pivot,
+                    mesh: doorMesh,
+                    plaque,
+                    angle: 0,
+                    targetAngle: 0,
+                    isOpen: false,
+                    worldX: side === 'left' ? -2.0 : 2.0
+                };
+                doorMesh.userData = { roomNum, side };
+                plaque.userData = { roomNum, side };
+                doorsObj[side] = doorEntry;
+            });
+
+            scene.add(group);
+
+            return {
+                roomNum,
+                zStart,
+                zEnd: zStart - SEGMENT_LENGTH,
+                group,
+                mathData,
+                doors: doorsObj,
+                roomLight,
+                bulbMesh,
+                flickerSeed: Math.random() * 100,
+                solved: false
+            };
+        }
+
+        function getCurrentSegment() {
+            return state.roomSegments.find(s => s.roomNum === state.roomNumber) || state.roomSegments[0];
+        }
+
+        function updateHUDForSegment(seg) {
+            if (!seg) return;
+            const code = String(seg.roomNum).padStart(3, '0');
+            document.getElementById('room-display').textContent = `ODA ${code}`;
+            document.getElementById('question-text').textContent = seg.mathData.text;
+        }
+
+        function openDoor(seg, side) {
+            if (!seg || seg.solved || state.entityAttacking || state.doorTransition.active) return;
+            const door = seg.doors[side];
+            if (!door || door.isOpen) return;
+
+            door.isOpen = true;
+            door.targetAngle = side === 'left' ? -Math.PI * 0.54 : Math.PI * 0.54;
+            audio.playDoorCreak();
+
+            if (side === seg.mathData.correctSide) {
+                seg.solved = true;
+                audio.playCorrectChime();
+
+                state.doorTransition.active = true;
+                state.doorTransition.timer = 0;
+                state.doorTransition.startX = camera.position.x;
+                state.doorTransition.startZ = camera.position.z;
+                state.doorTransition.targetX = side === 'left' ? -2.0 : 2.0;
+                state.doorTransition.targetZ = seg.zEnd - 3.5;
+
+                const doorLight = new THREE.PointLight(0xfde68a, 3.2, 16);
+                doorLight.position.set(door.worldX, 2.2, seg.zEnd - 1.5);
+                seg.group.add(doorLight);
+
+                const toast = document.getElementById('toast-msg');
+                toast.textContent = `Harika! (${seg.mathData.answer}) Kapıdan Yana Süzülerek Geçiliyor...`;
+                toast.classList.remove('opacity-0');
+                setTimeout(() => toast.classList.add('opacity-0'), 2000);
+
+                const nextNextRoomNum = seg.roomNum + 2;
+                if (!state.roomSegments.some(s => s.roomNum === nextNextRoomNum)) {
+                    const lastSeg = state.roomSegments[state.roomSegments.length - 1];
+                    state.roomSegments.push(createCorridorSegment(nextNextRoomNum, lastSeg.zEnd));
+                }
+            } else {
+                audio.playEntityStinger();
+                document.getElementById('vignette').classList.add('danger-vignette');
+
+                const tpl = entityTemplates[Math.floor(Math.random() * entityTemplates.length)];
+                const mesh = tpl.build(side);
+                mesh.position.set(door.worldX, 0, seg.zEnd - 3.8);
+                scene.add(mesh);
+
+                state.activeEntity = {
+                    template: tpl,
+                    mesh: mesh,
+                    side: side,
+                    roomNum: seg.roomNum,
+                    mathData: seg.mathData,
+                    timer: 0
+                };
+                state.entityAttacking = true;
+
+                const toast = document.getElementById('toast-msg');
+                toast.textContent = `Yanlış Kapı! ${tpl.name} ${side === 'left' ? 'soldan' : 'sağdan'} geliyor...`;
+                toast.classList.remove('opacity-0');
+                setTimeout(() => toast.classList.add('opacity-0'), 2500);
+            }
+        }
+
+        function triggerJumpscare() {
+            if (state.jumpscareActive) return;
+            state.entityAttacking = false;
+            state.jumpscareActive = true;
+            state.jumpscareTimer = 0;
+
+            audio.playJumpscareBoo();
+            document.body.classList.add('shake-screen');
+            document.getElementById('toast-msg').classList.add('opacity-0');
+        }
+
+        function triggerCaughtScreen() {
+            state.isPlaying = false;
+            state.entityAttacking = false;
+            state.jumpscareActive = false;
+
+            if (document.pointerLockElement) {
+                document.exitPointerLock();
+            }
+
+            document.body.classList.remove('shake-screen');
+            camera.fov = BASE_FOV;
+            camera.updateProjectionMatrix();
+
+            const ent = state.activeEntity;
+            const roomCode = String(ent.roomNum).padStart(3, '0');
+            if (ent.roomNum > state.bestRoom) state.bestRoom = ent.roomNum;
+
+            document.getElementById('caught-title').textContent = `Oda ${roomCode}'de Yakalandın`;
+            document.getElementById('monster-desc').textContent = ent.template.desc;
+            document.getElementById('correct-reveal').textContent = ent.mathData.fullText;
+            document.getElementById('final-room').textContent = roomCode;
+            document.getElementById('best-room').textContent = String(state.bestRoom).padStart(3, '0');
+
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('crosshair').classList.add('hidden');
+            document.getElementById('interact-prompt').classList.add('hidden');
+            document.getElementById('controls-hint').classList.add('hidden');
+            document.getElementById('gameover-modal').classList.remove('hidden');
+        }
+
+        function toggleFlashlight() {
+            if (!state.isPlaying) return;
+            state.flashlightOn = !state.flashlightOn;
+            spotLight.visible = state.flashlightOn;
+            lensMesh.material.color.setHex(state.flashlightOn ? 0xfef3c7 : 0x334155);
+            audio.playFlashlightClick();
+
+            const label = document.getElementById('flashlight-status');
+            if (state.flashlightOn) {
+                label.textContent = 'AÇIK 🔦';
+                label.className = 'text-lg font-bold text-emerald-400';
+            } else {
+                label.textContent = 'KAPALI';
+                label.className = 'text-lg font-bold text-stone-400';
+            }
+        }
+
+        function startGame() {
+            audio.init();
+
+            if (state.roomSegments && Array.isArray(state.roomSegments)) {
+                state.roomSegments.forEach(s => scene.remove(s.group));
+            }
+            state.roomSegments = [];
+            if (state.activeEntity && state.activeEntity.mesh) {
+                scene.remove(state.activeEntity.mesh);
+                state.activeEntity = null;
+            }
+
+            state.roomNumber = 1;
+            state.entityAttacking = false;
+            state.jumpscareActive = false;
+            state.jumpscareTimer = 0;
+            state.doorTransition.active = false;
+            state.recoilAnim.active = false;
+            state.recoilAnim.backOffset = 0;
+            state.recoilAnim.fovBoost = 0;
+            camera.fov = BASE_FOV;
+            camera.updateProjectionMatrix();
+
+            state.flashlightOn = true;
+            spotLight.visible = true;
+            lensMesh.material.color.setHex(0xfef3c7);
+            document.getElementById('flashlight-status').textContent = 'AÇIK 🔦';
+            document.getElementById('flashlight-status').className = 'text-lg font-bold text-emerald-400';
+            document.getElementById('vignette').classList.remove('danger-vignette');
+            document.getElementById('toast-msg').classList.add('opacity-0');
+
+            const seg1 = createCorridorSegment(1, 0);
+            const seg2 = createCorridorSegment(2, -SEGMENT_LENGTH);
+            state.roomSegments.push(seg1, seg2);
+
+            camera.position.set(0, 1.68, -2.5);
+            state.yaw = 0;
+            state.pitch = 0;
+
+            updateHUDForSegment(seg1);
+
+            document.getElementById('start-modal').classList.add('hidden');
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('crosshair').classList.remove('hidden');
+            document.getElementById('controls-hint').classList.remove('hidden');
+
+            state.isPlaying = true;
+
+            if (canvas.requestPointerLock) {
+                try { canvas.requestPointerLock(); } catch (e) {}
+            }
+        }
+
+        function tryInteractWithTargetedDoor() {
+            if (!state.isPlaying || state.entityAttacking) return;
+            const seg = getCurrentSegment();
+            if (!seg || seg.solved) return;
+
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            raycaster.far = 7.5;
+
+            const doorTargets = [
+                seg.doors.left.mesh, seg.doors.left.plaque,
+                seg.doors.right.mesh, seg.doors.right.plaque
+            ];
+            const hits = raycaster.intersectObjects(doorTargets);
+            if (hits.length > 0) {
+                const side = hits[0].object.userData.side;
+                if (side) openDoor(seg, side);
+            }
+        }
+
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+
+        canvas.addEventListener('click', () => {
+            if (!state.isPlaying) return;
+            if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+                try { canvas.requestPointerLock(); } catch (e) {}
+            }
+            tryInteractWithTargetedDoor();
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!state.isPlaying) return;
+            if (document.pointerLockElement === canvas) {
+                state.yaw -= e.movementX * 0.0022;
+                state.pitch -= e.movementY * 0.0022;
+                state.pitch = Math.max(-Math.PI / 2.6, Math.min(Math.PI / 2.6, state.pitch));
+            }
+        });
+
+        let lastTouch = null;
+        canvas.addEventListener('touchstart', (e) => {
+            if (state.isPlaying && e.touches.length === 1) {
+                lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!state.isPlaying || !lastTouch) return;
+            const t = e.touches[0];
+            state.yaw -= (t.clientX - lastTouch.x) * 0.0048;
+            state.pitch -= (t.clientY - lastTouch.y) * 0.0048;
+            state.pitch = Math.max(-Math.PI / 2.6, Math.min(Math.PI / 2.6, state.pitch));
+            lastTouch = { x: t.clientX, y: t.clientY };
+        }, { passive: true });
+
+        window.addEventListener('keydown', (e) => {
+            switch (e.code) {
+                case 'KeyW': case 'ArrowUp': state.keys.forward = true; break;
+                case 'KeyS': case 'ArrowDown': state.keys.backward = true; break;
+                case 'KeyA': case 'ArrowLeft': state.keys.left = true; break;
+                case 'KeyD': case 'ArrowRight': state.keys.right = true; break;
+                case 'ShiftLeft': case 'ShiftRight': state.keys.sprint = true; break;
+                case 'KeyE': case 'Enter': tryInteractWithTargetedDoor(); break;
+                case 'KeyF': toggleFlashlight(); break;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            switch (e.code) {
+                case 'KeyW': case 'ArrowUp': state.keys.forward = false; break;
+                case 'KeyS': case 'ArrowDown': state.keys.backward = false; break;
+                case 'KeyA': case 'ArrowLeft': state.keys.left = false; break;
+                case 'KeyD': case 'ArrowRight': state.keys.right = false; break;
+                case 'ShiftLeft': case 'ShiftRight': state.keys.sprint = false; break;
+            }
+        });
+
+        const bindTouch = (id, key) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); state.keys[key] = true; });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); state.keys[key] = false; });
+        };
+        bindTouch('btn-up', 'forward');
+        bindTouch('btn-down', 'backward');
+        bindTouch('btn-left', 'left');
+        bindTouch('btn-right', 'right');
+
+        const btnOpenMobile = document.getElementById('btn-open-mobile');
+        if (btnOpenMobile) {
+            btnOpenMobile.addEventListener('touchstart', (e) => { e.preventDefault(); tryInteractWithTargetedDoor(); });
+        }
+        const btnFlashMobile = document.getElementById('btn-flash-mobile');
+        if (btnFlashMobile) {
+            btnFlashMobile.addEventListener('touchstart', (e) => { e.preventDefault(); toggleFlashlight(); });
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+        const hoverRay = new THREE.Raycaster();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+            const elapsed = clock.getElapsedTime();
+
+            state.roomSegments.forEach(seg => {
+                ['left', 'right'].forEach(side => {
+                    const d = seg.doors[side];
+                    if (d) {
+                        d.angle += (d.targetAngle - d.angle) * 8 * dt;
+                        d.pivot.rotation.y = d.angle;
+                    }
+                });
+                if (seg.roomLight) {
+                    seg.roomLight.intensity = 1.25 + Math.sin(elapsed * 12 + seg.flickerSeed) * 0.22;
+                }
+            });
+
+            // Yatay geçiş (Horizontal Gliding Transition) Animasyon Kontrolü
+            if (state.doorTransition.active) {
+                state.doorTransition.timer += dt;
+                const progress = Math.min(1, state.doorTransition.timer / state.doorTransition.duration);
+                // Yumuşak eğri (Smoothstep) ile yatay süzülme
+                const easeProg = progress * progress * (3 - 2 * progress);
+
+                camera.position.x = state.doorTransition.startX + (state.doorTransition.targetX - state.doorTransition.startX) * easeProg;
+                camera.position.z = state.doorTransition.startZ + (state.doorTransition.targetZ - state.doorTransition.startZ) * easeProg;
+                // Kamera açısını yumuşakça ileriye doğru hizala
+                state.yaw += (0 - state.yaw) * 6 * dt;
+                state.pitch += (0 - state.pitch) * 6 * dt;
+
+                if (progress >= 1) {
+                    state.doorTransition.active = false;
+                    state.roomNumber += 1;
+                    const newSeg = getCurrentSegment();
+                    updateHUDForSegment(newSeg);
+
+                    while (state.roomSegments.length > 3) {
+                        const oldest = state.roomSegments.shift();
+                        scene.remove(oldest.group);
+                    }
+                }
+            }
+
+            if (state.activeEntity && state.entityAttacking) {
+                const m = state.activeEntity.mesh;
+                state.activeEntity.timer += dt;
+
+                if (m.userData && typeof m.userData.animate === 'function') {
+                    m.userData.animate(elapsed, false, state.activeEntity.side);
+                }
+
+                const dirToPlayer = new THREE.Vector3().subVectors(camera.position, m.position);
+                dirToPlayer.y = 0;
+                const dist = dirToPlayer.length();
+
+                const chaseSpeed = 3.2;
+                if (dist > 1.75) {
+                    dirToPlayer.normalize();
+                    m.position.addScaledVector(dirToPlayer, chaseSpeed * dt);
+                    m.lookAt(camera.position.x, m.position.y, camera.position.z);
+
+                    audio.chaseBeatTimer += dt;
+                    if (audio.chaseBeatTimer >= 0.55) {
+                        audio.chaseBeatTimer = 0;
+                        const proximity = Math.max(0, Math.min(1, 1 - dist / 14));
+                        audio.playMonsterStep(proximity);
+                    }
+                } else {
+                    triggerJumpscare();
+                }
+            }
+
+            if (state.activeEntity && state.jumpscareActive) {
+                const m = state.activeEntity.mesh;
+                state.jumpscareTimer += dt;
+                const jProgress = Math.min(1, state.jumpscareTimer / 0.85);
+
+                if (m.userData && typeof m.userData.animate === 'function') {
+                    m.userData.animate(elapsed, true, state.activeEntity.side);
+                }
+
+                const forwardDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+                const lungeDist = 1.15 - Math.sin(jProgress * Math.PI) * 0.55;
+                m.position.copy(camera.position).addScaledVector(forwardDir, lungeDist);
+
+                if (state.activeEntity.template.name === 'Fırtına Ruhu (Rush)') {
+                    m.position.x = camera.position.x + (1 - jProgress) * (state.activeEntity.side === 'left' ? -0.8 : 0.8);
+                } else {
+                    const jumpSideDir = state.activeEntity.side === 'left' ? -1 : 1;
+                    m.position.x += jumpSideDir * (1.0 - jProgress * 1.0);
+                }
+
+                m.position.y = camera.position.y - 1.85 + Math.sin(state.jumpscareTimer * 45) * 0.12;
+                m.lookAt(camera.position.x, camera.position.y - 0.25, camera.position.z);
+
+                camera.fov = BASE_FOV - Math.sin(jProgress * Math.PI) * 18;
+                camera.updateProjectionMatrix();
+
+                if (state.jumpscareTimer >= 0.85) {
+                    triggerCaughtScreen();
+                }
+            }
+
+            if (state.recoilAnim.active) {
+                state.recoilAnim.timer += dt;
+                const progress = Math.min(1, state.recoilAnim.timer / state.recoilAnim.duration);
+                const curve = Math.sin(progress * Math.PI);
+                state.recoilAnim.backOffset = curve * 1.45;
+                state.recoilAnim.fovBoost = curve * 12;
+
+                camera.fov = BASE_FOV + state.recoilAnim.fovBoost;
+                camera.updateProjectionMatrix();
+
+                if (progress >= 1) {
+                    state.recoilAnim.active = false;
+                    state.recoilAnim.backOffset = 0;
+                    state.recoilAnim.fovBoost = 0;
+                    camera.fov = BASE_FOV;
+                    camera.updateProjectionMatrix();
+                }
+            }
+
+            if (state.isPlaying && !state.jumpscareActive && !state.doorTransition.active) {
+                camera.rotation.order = 'YXZ';
+                camera.rotation.y = state.yaw;
+                camera.rotation.x = state.pitch;
+
+                const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+                const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+
+                const move = new THREE.Vector3();
+                if (state.keys.forward) move.add(forward);
+                if (state.keys.backward) move.sub(forward);
+                if (state.keys.right) move.add(right);
+                if (state.keys.left) move.sub(right);
+
+                const currentSeg = getCurrentSegment();
+
+                if (move.lengthSq() > 0 && currentSeg) {
+                    move.normalize();
+                    const speed = state.keys.sprint ? 8.8 : 5.6;
+                    const nextPos = camera.position.clone().addScaledVector(move, speed * dt);
+
+                    nextPos.x = Math.max(-4.1, Math.min(4.1, nextPos.x));
+
+                    const minBackZ = currentSeg.zStart - 0.8;
+                    if (nextPos.z > minBackZ) nextPos.z = minBackZ;
+
+                    const doorLineZ = currentSeg.zEnd + 0.85;
+                    if (nextPos.z <= doorLineZ) {
+                        if (!currentSeg.solved && !state.entityAttacking) {
+                            if (nextPos.x < -0.75 && nextPos.x > -3.3) {
+                                openDoor(currentSeg, 'left');
+                            } else if (nextPos.x > 0.75 && nextPos.x < 3.3) {
+                                openDoor(currentSeg, 'right');
+                            }
+                            nextPos.z = doorLineZ;
+                        } else if (currentSeg.solved) {
+                            const openSide = currentSeg.mathData.correctSide;
+                            const inDoorway = openSide === 'left'
+                                ? (nextPos.x < -0.7 && nextPos.x > -3.2)
+                                : (nextPos.x > 0.7 && nextPos.x < 3.2);
+
+                            if (!inDoorway && nextPos.z > currentSeg.zEnd - 0.6) {
+                                nextPos.z = doorLineZ;
+                            }
+                        } else {
+                            nextPos.z = doorLineZ;
+                        }
+                    }
+
+                    camera.position.x = nextPos.x;
+                    camera.position.z = nextPos.z;
+
+                    const bobFreq = state.keys.sprint ? 14 : 10;
+                    state.bobTimer += dt * bobFreq;
+                    camera.position.y = 1.68 + Math.sin(state.bobTimer) * 0.055;
+                    flashlightGroup.position.y = -0.24 + Math.cos(state.bobTimer) * 0.012;
+
+                    audio.stepTimer += dt * (state.keys.sprint ? 1.4 : 1.0);
+                    if (audio.stepTimer >= 0.44) {
+                        audio.stepTimer = 0;
+                        audio.playFootstep();
+                    }
+
+                    if (camera.position.z < currentSeg.zEnd - 0.5 && !state.doorTransition.active) {
+                        state.roomNumber += 1;
+                        const newSeg = getCurrentSegment();
+                        updateHUDForSegment(newSeg);
+
+                        while (state.roomSegments.length > 3) {
+                            const oldest = state.roomSegments.shift();
+                            scene.remove(oldest.group);
+                        }
+                    }
+                }
+
+                flashlightGroup.position.z = -0.42 - state.recoilAnim.backOffset * 0.14;
+
+                if (currentSeg && !currentSeg.solved) {
+                    hoverRay.setFromCamera(new THREE.Vector2(0, 0), camera);
+                    const targets = [
+                        currentSeg.doors.left.mesh, currentSeg.doors.left.plaque,
+                        currentSeg.doors.right.mesh, currentSeg.doors.right.plaque
+                    ];
+                    const hits = hoverRay.intersectObjects(targets);
+                    const ch = document.getElementById('crosshair');
+                    const prompt = document.getElementById('interact-prompt');
+                    if (hits.length > 0) {
+                        ch.classList.add('crosshair-hover');
+                        prompt.classList.remove('hidden');
+                    } else {
+                        ch.classList.remove('crosshair-hover');
+                        prompt.classList.add('hidden');
+                    }
+                } else {
+                    document.getElementById('crosshair').classList.remove('crosshair-hover');
+                    document.getElementById('interact-prompt').classList.add('hidden');
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            const previewSeg = createCorridorSegment(1, 0);
+            state.roomSegments.push(previewSeg);
+            camera.position.set(0, 1.68, -2.5);
+            animate();
+        };
+    </script>
+</body>
+</html>

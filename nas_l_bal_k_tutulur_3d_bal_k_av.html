@@ -1,0 +1,2020 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nasıl Balık Tutulur? 3D - Balık Avı Simülasyonu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #091322;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+        #webgl-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+        }
+        /* Glassmorphism UI */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.68);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .glass-card:hover {
+            border-color: rgba(56, 189, 248, 0.5);
+            transform: translateY(-2px);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            border: 1px solid rgba(254, 243, 199, 0.4);
+            box-shadow: 0 6px 20px rgba(217, 119, 6, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .btn-primary:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+        .btn-primary:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .btn-glass {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: all 0.15s ease;
+        }
+        .btn-glass:hover {
+            background: rgba(255, 255, 255, 0.18);
+        }
+        @keyframes pulseAlert {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+        }
+        .animate-alert {
+            animation: pulseAlert 0.45s infinite ease-in-out;
+        }
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.88) translateY(14px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-modal {
+            animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+            border-radius: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- 3D Three.js Sahne Alanı -->
+    <div id="webgl-container"></div>
+
+    <!-- Üst HUD (Para, İstatistikler, Adım Rehberi, Kontroller) -->
+    <header class="fixed top-0 left-0 right-0 z-10 p-3 sm:p-4 flex flex-wrap items-start justify-between gap-3 pointer-events-none">
+        <!-- Sol: Altın & Seviye / Aktif Ekipman Özeti -->
+        <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+            <div class="glass-panel px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-2.5">
+                <span class="text-2xl">🪙</span>
+                <div>
+                    <div class="text-[10px] uppercase tracking-widest text-amber-300/90 font-bold">Altın</div>
+                    <div id="hud-coins" class="text-lg sm:text-xl font-extrabold leading-none text-white">120</div>
+                </div>
+            </div>
+
+            <div class="glass-panel px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl hidden md:flex items-center gap-2.5">
+                <span class="text-2xl">🐟</span>
+                <div>
+                    <div class="text-[10px] uppercase tracking-widest text-sky-300/90 font-bold">Tutulan</div>
+                    <div id="hud-caught" class="text-lg sm:text-xl font-extrabold leading-none text-white">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Orta: "How to Fish" Etkileşimli Adım Rehberi -->
+        <div id="guide-card" class="glass-panel px-4 py-2.5 sm:px-6 sm:py-3 rounded-2xl text-center max-w-md mx-auto border-sky-400/30 transition-all duration-300">
+            <div class="flex items-center justify-center gap-2 mb-0.5">
+                <span id="guide-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/25 text-amber-300 border border-amber-400/30">
+                    ADIM 1 / 3
+                </span>
+                <span id="guide-title" class="text-xs sm:text-sm font-extrabold text-sky-300 tracking-wide uppercase">
+                    OLTA ATIŞI
+                </span>
+            </div>
+            <p id="guide-desc" class="text-xs sm:text-sm text-slate-100 font-semibold">
+                Ekrana veya butona basılı tut, gücü ayarla ve oltayı fırlat!
+            </p>
+        </div>
+
+        <!-- Sağ: Dükkan, Ansiklopedi, Atmosfer & Ses -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btn-open-shop" class="btn-primary px-3.5 py-2.5 sm:px-4 sm:py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm flex items-center gap-1.5 text-slate-950">
+                <span class="text-base">🏪</span>
+                <span>Atölye & Dükkan</span>
+            </button>
+            <button id="btn-open-book" class="glass-panel btn-glass px-3 py-2.5 sm:px-4 sm:py-2.5 rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                <span class="text-base">📖</span>
+                <span class="hidden sm:inline">Ansiklopedi</span>
+            </button>
+            <button id="btn-camera-mode" class="glass-panel btn-glass p-2.5 rounded-2xl text-sm sm:text-base" title="Kamera Açısını Değiştir">
+                🎥
+            </button>
+            <button id="btn-mute" class="glass-panel btn-glass p-2.5 rounded-2xl text-sm sm:text-base" title="Sesi Aç/Kapat">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- Alt Oyun Kontrol ve Mini Oyun Göstergeleri -->
+    <div class="fixed bottom-4 left-0 right-0 z-10 px-4 flex flex-col items-center gap-3 pointer-events-none">
+        
+        <!-- 1. Atış Güç Göstergesi (CHARGING sırasında görünür) -->
+        <div id="cast-power-ui" class="hidden glass-panel px-5 py-3 rounded-2xl w-full max-w-xs text-center">
+            <div class="flex justify-between text-xs font-extrabold mb-1.5">
+                <span class="text-sky-300">ATIŞ MESAFESİ & GÜCÜ</span>
+                <span id="cast-power-pct" class="text-amber-300">%0</span>
+            </div>
+            <div class="w-full h-3.5 bg-slate-900/90 rounded-full overflow-hidden p-0.5 border border-white/15">
+                <div id="cast-power-fill" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-none" style="width: 10%"></div>
+            </div>
+        </div>
+
+        <!-- 2. Balık Vurdu Uyarısı (BITING sırasında görünür) -->
+        <div id="bite-alert-ui" class="hidden glass-panel border-rose-500/60 bg-rose-950/75 px-6 py-3 rounded-2xl text-center animate-alert">
+            <div class="text-2xl sm:text-3xl font-display font-extrabold text-amber-300 tracking-wide">
+                ❗ BALIK VURDU! ❗
+            </div>
+            <div class="text-xs font-bold text-rose-100">Kaçırmadan hemen tıkla veya boşluk tuşuna bas!</div>
+        </div>
+
+        <!-- 3. Mücadele / Reel-In Mini Oyun Çubuğu (REELING sırasında görünür) -->
+        <div id="reeling-ui" class="hidden glass-panel px-5 py-3.5 rounded-2xl w-full max-w-md border-amber-400/40">
+            <div class="flex items-center justify-between text-xs font-extrabold mb-1.5">
+                <span class="text-emerald-300">BALIĞI YEŞİL BÖLGEDE TUT!</span>
+                <span id="reeling-fish-name" class="text-amber-300">Bilinmeyen Balık</span>
+            </div>
+            
+            <!-- Denge Çubuğu -->
+            <div class="relative w-full h-7 bg-slate-950/90 rounded-xl border border-white/20 overflow-hidden mb-2.5">
+                <!-- Oyuncunun Yeşil Yakalama Alanı -->
+                <div id="reeling-green-zone" class="absolute top-0.5 bottom-0.5 bg-emerald-500/80 border-x-2 border-emerald-200 rounded-lg shadow-[0_0_12px_rgba(16,185,129,0.6)]" style="left: 35%; width: 30%;"></div>
+                <!-- Balık İkonu -->
+                <div id="reeling-fish-marker" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-amber-400 border-2 border-slate-900 flex items-center justify-center text-xs shadow-md" style="left: 50%;">
+                    🐟
+                </div>
+            </div>
+
+            <!-- Yakalama İlerleme Çubuğu -->
+            <div class="flex items-center gap-2">
+                <span class="text-[10px] font-extrabold text-slate-300 uppercase">İlerleme</span>
+                <div class="flex-1 h-2.5 bg-slate-900 rounded-full overflow-hidden border border-white/10">
+                    <div id="reeling-progress-fill" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full" style="width: 35%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ana Etkileşim Butonu (Mobil & Masaüstü Tek Tuş Kontrolü) -->
+        <button id="main-action-btn" class="pointer-events-auto btn-primary px-8 py-3.5 sm:px-10 sm:py-4 rounded-full text-slate-950 font-extrabold text-sm sm:text-base tracking-wide flex items-center gap-2.5 shadow-2xl">
+            <span id="action-icon" class="text-xl">🎣</span>
+            <span id="action-label">BASILI TUT & OLTA AT</span>
+        </button>
+    </div>
+
+    <!-- Balık Yakalama Sonuç Kartı (3D Balık Sahne Önünde Sergilenirken Açılır) -->
+    <div id="catch-modal" class="hidden fixed inset-0 z-20 flex items-end sm:items-center justify-center p-4 pointer-events-none">
+        <div class="glass-panel pointer-events-auto rounded-3xl max-w-md w-full p-5 sm:p-6 text-center animate-modal border-amber-400/40 mb-2 sm:mb-0">
+            <div class="flex items-center justify-center gap-2 mb-2">
+                <span id="catch-rarity-tag" class="px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-500/25 text-emerald-300 border border-emerald-400/40">
+                    SIRADAN
+                </span>
+                <span id="catch-new-record" class="hidden px-2.5 py-1 rounded-full text-xs font-extrabold uppercase bg-amber-500 text-slate-950">
+                    YENİ REKOR!
+                </span>
+            </div>
+            
+            <h2 id="catch-species-name" class="text-2xl sm:text-3xl font-display font-bold text-white mb-1">Gümüş Sazan</h2>
+            <p id="catch-desc" class="text-xs sm:text-sm text-slate-300 mb-4">Gölün berrak sularında yakalanan sağlıklı bir av!</p>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Ağırlık</div>
+                    <div id="catch-weight-val" class="text-lg sm:text-xl font-extrabold text-sky-300">2.45 kg</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3">
+                    <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Kazanç</div>
+                    <div id="catch-reward-val" class="text-lg sm:text-xl font-extrabold text-amber-300">+45 🪙</div>
+                </div>
+            </div>
+
+            <button id="btn-claim-fish" class="w-full btn-primary py-3.5 rounded-2xl text-slate-950 font-extrabold text-base sm:text-lg">
+                Sat ve Avlanmaya Devam Et 🪙
+            </button>
+        </div>
+    </div>
+
+    <!-- Gelişmiş Atölye & Ekipman Dükkanı Modalı -->
+    <div id="shop-modal" class="hidden fixed inset-0 z-30 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+        <div class="glass-panel rounded-3xl max-w-3xl w-full p-5 sm:p-6 animate-modal flex flex-col max-h-[90vh] border-amber-400/30">
+            <!-- Başlık -->
+            <div class="flex items-center justify-between border-b border-white/15 pb-3.5 mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl">
+                        🏪
+                    </div>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-display font-bold text-white">Balıkçı Atölyesi & Mağaza</h2>
+                        <p class="text-xs text-slate-300">Ekipmanlarını yükselt, 3D görünümünü değiştir ve efsanevi balıkları yakala!</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-slate-900/90 border border-amber-400/30 px-3.5 py-1.5 rounded-xl flex items-center gap-1.5">
+                        <span>🪙</span>
+                        <span id="shop-coins" class="font-extrabold text-amber-300 text-base">120</span>
+                    </div>
+                    <button id="btn-close-shop" class="w-9 h-9 rounded-xl btn-glass font-bold text-lg flex items-center justify-center">✕</button>
+                </div>
+            </div>
+
+            <!-- Kategori Sekmeleri -->
+            <div class="flex gap-2 overflow-x-auto pb-2 mb-4 shrink-0">
+                <button data-shop-tab="rods" class="shop-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-amber-500 text-slate-950 shrink-0">
+                    🎣 Olta Kamışları
+                </button>
+                <button data-shop-tab="reels" class="shop-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm btn-glass text-slate-200 shrink-0">
+                    🧵 Makara & Misina
+                </button>
+                <button data-shop-tab="baits" class="shop-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm btn-glass text-slate-200 shrink-0">
+                    🪱 Özel Yemler
+                </button>
+                <button data-shop-tab="perks" class="shop-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm btn-glass text-slate-200 shrink-0">
+                    ✨ İskele & Yetenekler
+                </button>
+            </div>
+
+            <!-- Ürün Listesi -->
+            <div id="shop-items-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1 flex-1">
+                <!-- JS ile doldurulacak -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Balık Ansiklopedisi Modalı -->
+    <div id="book-modal" class="hidden fixed inset-0 z-30 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+        <div class="glass-panel rounded-3xl max-w-3xl w-full p-5 sm:p-6 animate-modal flex flex-col max-h-[90vh] border-sky-400/30">
+            <div class="flex items-center justify-between border-b border-white/15 pb-3.5 mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-2xl">
+                        📖
+                    </div>
+                    <div>
+                        <h2 class="text-xl sm:text-2xl font-display font-bold text-white">Göl Balıkları Ansiklopedisi</h2>
+                        <p class="text-xs text-slate-300">Keşfedilen türler, ağırlık rekorları ve avlanma ipuçları</p>
+                    </div>
+                </div>
+                <button id="btn-close-book" class="w-9 h-9 rounded-xl btn-glass font-bold text-lg flex items-center justify-center">✕</button>
+            </div>
+
+            <div id="encyclopedia-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1 flex-1">
+                <!-- JS ile doldurulacak -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. WEB AUDIO API SES SENTEZLEYİCİ (Harici dosya olmadan gerçekçi efektler)
+         * ============================================================================
+         */
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playCast() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.exponentialRampToValueAtTime(720, now + 0.22);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            playSplash() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.4;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.11));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(650, now);
+                filter.Q.setValueAtTime(1.2, now);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            playBite() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [587.33, 880].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.28, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.18);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.2);
+                });
+            }
+
+            playReelClick() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(520 + Math.random() * 140, now);
+                gain.gain.setValueAtTime(0.045, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.03);
+            }
+
+            playCatchVictory() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.09);
+                    gain.gain.setValueAtTime(0.22, now + i * 0.09);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.09);
+                    osc.stop(now + i * 0.09 + 0.36);
+                });
+            }
+
+            playEscape() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(280, now);
+                osc.frequency.linearRampToValueAtTime(110, now + 0.32);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+
+            playBuy() {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [659.25, 880, 1174.66].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.06);
+                    gain.gain.setValueAtTime(0.18, now + i * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.2);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.06);
+                    osc.stop(now + i * 0.06 + 0.22);
+                });
+            }
+        }
+
+        const sfx = new SoundManager();
+
+        /**
+         * ============================================================================
+         * 2. BALIK TÜRLERİ VE DÜKKAN VERİTABANI
+         * ============================================================================
+         */
+        const FISH_CATALOG = [
+            {
+                id: 'silver_minnow',
+                name: 'Gümüş İnci Balığı',
+                rarity: 'SIRADAN',
+                rarityBadge: 'bg-slate-500/30 text-slate-200 border-slate-400/40',
+                rarityHex: 0x94a3b8,
+                bodyColor: 0xcbd5e1,
+                finColor: 0x64748b,
+                scale: 0.75,
+                speed: 2.2,
+                difficulty: 0.75,
+                minWeight: 0.2,
+                maxWeight: 0.8,
+                baseValue: 20,
+                depthMin: -1.2,
+                depthMax: -3.2,
+                desc: 'Yüzeye yakın sürüler halinde gezen çevik ve parlak küçük balık.'
+            },
+            {
+                id: 'lake_perch',
+                name: 'Zümrüt Tatlısu Levreği',
+                rarity: 'SIRADAN',
+                rarityBadge: 'bg-emerald-500/30 text-emerald-200 border-emerald-400/40',
+                rarityHex: 0x34d399,
+                bodyColor: 0x15803d,
+                finColor: 0xf97316,
+                scale: 1.0,
+                speed: 1.9,
+                difficulty: 1.0,
+                minWeight: 0.6,
+                maxWeight: 2.2,
+                baseValue: 38,
+                depthMin: -1.8,
+                depthMax: -4.5,
+                desc: 'Turuncu yüzgeçleriyle tanınan, yeme hızlı saldıran göl avcısı.'
+            },
+            {
+                id: 'mirror_carp',
+                name: 'Altın Aynalı Sazan',
+                rarity: 'NADİR',
+                rarityBadge: 'bg-sky-500/30 text-sky-200 border-sky-400/40',
+                rarityHex: 0x38bdf8,
+                bodyColor: 0xd97706,
+                finColor: 0x92400e,
+                scale: 1.35,
+                speed: 1.4,
+                difficulty: 1.35,
+                minWeight: 2.0,
+                maxWeight: 7.5,
+                baseValue: 70,
+                depthMin: -2.8,
+                depthMax: -6.0,
+                desc: 'Ağır gövdesiyle oltayı ciddi şekilde büken güçlü bir sazan türü.'
+            },
+            {
+                id: 'rainbow_trout',
+                name: 'Gökkuşağı Alabalığı',
+                rarity: 'NADİR',
+                rarityBadge: 'bg-sky-500/30 text-sky-200 border-sky-400/40',
+                rarityHex: 0x38bdf8,
+                bodyColor: 0x0284c7,
+                finColor: 0xf472b6,
+                scale: 1.2,
+                speed: 2.6,
+                difficulty: 1.65,
+                minWeight: 1.2,
+                maxWeight: 4.5,
+                baseValue: 95,
+                depthMin: -2.2,
+                depthMax: -5.5,
+                desc: 'Çok hızlı yön değiştiren akrobatik bir balık. Reflekslerini test eder!'
+            },
+            {
+                id: 'giant_catfish',
+                name: 'Kral Yayın Balığı',
+                rarity: 'DESTANSI',
+                rarityBadge: 'bg-purple-500/30 text-purple-200 border-purple-400/40',
+                rarityHex: 0xc084fc,
+                bodyColor: 0x334155,
+                finColor: 0x1e293b,
+                scale: 1.75,
+                speed: 1.2,
+                difficulty: 2.0,
+                minWeight: 8.0,
+                maxWeight: 26.0,
+                baseValue: 185,
+                depthMin: -4.5,
+                depthMax: -8.0,
+                desc: 'Gölün karanlık derinliklerinde yaşayan devasa ve ağır bir dip canavarı.'
+            },
+            {
+                id: 'crystal_koi',
+                name: 'Efsanevi Güneş Ejderi Koi',
+                rarity: 'EFSANEVİ',
+                rarityBadge: 'bg-amber-500/35 text-amber-200 border-amber-300/60',
+                rarityHex: 0xfbbf24,
+                bodyColor: 0xf43f5e,
+                finColor: 0xfef08a,
+                scale: 1.95,
+                speed: 2.3,
+                difficulty: 2.45,
+                minWeight: 12.0,
+                maxWeight: 38.0,
+                baseValue: 420,
+                depthMin: -4.0,
+                depthMax: -8.5,
+                isLegendary: true,
+                desc: 'Sadece usta balıkçıların ve özel yemlerin cezbedebildiği kadim efsane!'
+            }
+        ];
+
+        const SHOP_DATA = {
+            rods: [
+                {
+                    id: 'bamboo',
+                    name: 'Bambu Başlangıç Kamışı',
+                    icon: '🎋',
+                    price: 0,
+                    color: 0xa16207,
+                    accent: 0x65a30d,
+                    castDistBonus: 0,
+                    greenZoneBonus: 0,
+                    desc: 'Hafif ve esnek geleneksel bambu kamış. Balıkçılığa ilk adım.'
+                },
+                {
+                    id: 'carbon',
+                    name: 'Karbon Fiber Kamış',
+                    icon: '🎣',
+                    price: 110,
+                    color: 0x1e293b,
+                    accent: 0x38bdf8,
+                    castDistBonus: 4,
+                    greenZoneBonus: 0.06,
+                    desc: 'Daha uzağa atış sağlar ve denge çubuğundaki yeşil alanı genişletir.'
+                },
+                {
+                    id: 'titanium',
+                    name: 'Titanyum Pro Kamış',
+                    icon: '⚡',
+                    price: 280,
+                    color: 0x94a3b8,
+                    accent: 0xa855f7,
+                    castDistBonus: 8,
+                    greenZoneBonus: 0.12,
+                    desc: 'Yüksek gerilime dayanıklı profesyonel gövde. Büyük balıkları kolayca yorar.'
+                },
+                {
+                    id: 'dragon',
+                    name: 'Altın Ejderha Kamışı',
+                    icon: '🐉',
+                    price: 650,
+                    color: 0xf59e0b,
+                    accent: 0xef4444,
+                    castDistBonus: 13,
+                    greenZoneBonus: 0.19,
+                    desc: 'Ustaların efsanevi kamışı! Maksimum menzil ve devasa yakalama kontrolü.'
+                }
+            ],
+            reels: [
+                {
+                    id: 'standard_reel',
+                    name: 'Standart Misina & Makara',
+                    icon: '🧵',
+                    price: 0,
+                    reelSpeedBonus: 0,
+                    escapeResist: 0,
+                    desc: 'Temel sarım hızı sunan klasik makara.'
+                },
+                {
+                    id: 'braided_reel',
+                    name: 'Örgü İp & Çift Rulman',
+                    icon: '⚙️',
+                    price: 95,
+                    reelSpeedBonus: 0.0018,
+                    escapeResist: 0.001,
+                    desc: 'Balığı daha hızlı kıyıya çeker ve kaçma hızını azaltır.'
+                },
+                {
+                    id: 'steel_reel',
+                    name: 'Çelik Tel & Turbo Makara',
+                    icon: '🔩',
+                    price: 250,
+                    reelSpeedBonus: 0.0035,
+                    escapeResist: 0.002,
+                    desc: 'Destansı balıkların sert çekişlerine karşı üstün direnç sağlar.'
+                },
+                {
+                    id: 'abyss_reel',
+                    name: 'Derin Deniz Kronos Makarası',
+                    icon: '🌀',
+                    price: 580,
+                    reelSpeedBonus: 0.0055,
+                    escapeResist: 0.003,
+                    desc: 'Saniyeler içinde devleri yüzeye çıkaran yüksek torklu mekanizma.'
+                }
+            ],
+            baits: [
+                {
+                    id: 'worm',
+                    name: 'Doğal Solucan Yem',
+                    icon: '🪱',
+                    price: 0,
+                    attractRadius: 3.5,
+                    rarityBoost: 0,
+                    desc: 'Sığ sulardaki balıkların sevdiği klasik yem.'
+                },
+                {
+                    id: 'spoon',
+                    name: 'Parlak Kaşık Sahte Yem',
+                    icon: '🥄',
+                    price: 85,
+                    attractRadius: 5.5,
+                    rarityBoost: 0.18,
+                    desc: 'Su altında ışık yansıtarak balıkları daha uzaktan çeker.'
+                },
+                {
+                    id: 'glow_lure',
+                    name: 'Işıklı Derin Su Yemi',
+                    icon: '💡',
+                    price: 220,
+                    attractRadius: 7.8,
+                    rarityBoost: 0.4,
+                    desc: 'Derinlerdeki nadir ve destansı balıkları mıknatıs gibi çeker.'
+                },
+                {
+                    id: 'royal_bait',
+                    name: 'Efsanevi Kral Yem',
+                    icon: '👑',
+                    price: 520,
+                    attractRadius: 10.5,
+                    rarityBoost: 0.75,
+                    desc: 'Efsanevi Güneş Ejderi Koi dahil tüm nadir türlerin şansını zirveye taşır.'
+                }
+            ],
+            perks: [
+                {
+                    id: 'lantern',
+                    name: 'İskele Feneri & Gün Batımı Modu',
+                    icon: '🏮',
+                    price: 140,
+                    desc: 'İskele ucuna sıcak ışık saçan 3D fener ekler ve atmosferi altın gün batımına çevirir!'
+                },
+                {
+                    id: 'sonar',
+                    name: 'Balık Bulucu Sonar Halkası',
+                    icon: '📡',
+                    price: 210,
+                    desc: 'Su altındaki balıkların etrafında nadirlik renklerine göre parlayan sonar halkaları gösterir.'
+                },
+                {
+                    id: 'charm',
+                    name: 'Altın Balıkçı Tılsımı',
+                    icon: '🍀',
+                    price: 320,
+                    desc: 'Satılan tüm balıklardan %35 daha fazla altın kazanmanı sağlar!'
+                }
+            ]
+        };
+
+        /**
+         * ============================================================================
+         * 3. OYUN DURUMU (STATE)
+         * ============================================================================
+         */
+        const state = {
+            coins: 120,
+            totalCaught: 0,
+            caughtHistory: {}, // { fishId: { count: 0, recordWeight: 0 } }
+            equipped: {
+                rod: 'bamboo',
+                reel: 'standard_reel',
+                bait: 'worm'
+            },
+            owned: {
+                rods: ['bamboo'],
+                reels: ['standard_reel'],
+                baits: ['worm'],
+                perks: []
+            },
+            activeShopTab: 'rods',
+            cameraMode: 'DYNAMIC', // 'DYNAMIC' veya 'OVERVIEW'
+            
+            // Aşamalar: 'IDLE', 'CHARGING', 'CASTING', 'WAITING', 'BITING', 'REELING', 'SHOWCASE'
+            phase: 'IDLE',
+            isPressing: false,
+            castPower: 0.1,
+            castDir: 1,
+            castProgress: 0,
+            biteTimer: 0,
+            targetFish: null,
+
+            // Mücadele (Reel-In) Mini Oyunu
+            reel: {
+                fishPos: 0.5,
+                fishVel: 0,
+                fishTarget: 0.5,
+                moveTimer: 0,
+                barPos: 0.5,
+                barVel: 0,
+                progress: 0.35,
+                soundTick: 0
+            }
+        };
+
+        function getEquippedItem(category) {
+            return SHOP_DATA[category].find(item => item.id === state.equipped[category.slice(0, -1)]);
+        }
+
+        function hasPerk(perkId) {
+            return state.owned.perks.includes(perkId);
+        }
+
+        /**
+         * ============================================================================
+         * 4. THREE.JS 3D SAHNE, SHADER SU, ÇEVRE VE MODELLER
+         * ============================================================================
+         */
+        let scene, camera, renderer, clock;
+        let sunLight, hemiLight, lanternLight, lanternMesh;
+        let waterMesh, waterGeo, waterBasePositions;
+        let rodGroup, rodSegments = [], reelMesh, bobberGroup, hookMesh, fishingLine;
+        let showcaseFishMesh = null;
+        let lakeFishes = [];
+        let splashParticles = [];
+        let underwaterBubbles = [];
+        let clouds3D = [];
+
+        const BOBBER_START = new THREE.Vector3(0, 2.5, 4.2);
+        let bobberTarget = new THREE.Vector3(0, 0, 14);
+        let bobberCurrent = new THREE.Vector3(0, 2.5, 4.2);
+
+        function initThreeJS() {
+            const container = document.getElementById('webgl-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x7dd3fc);
+            scene.fog = new THREE.FogExp2(0xbae6fd, 0.011);
+
+            camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 220);
+            camera.position.set(4.5, 4.4, -2.5);
+            camera.lookAt(0, 0.6, 11);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.1;
+            container.appendChild(renderer.domElement);
+
+            clock = new THREE.Clock();
+
+            setupLights();
+            buildEnvironment();
+            buildWater();
+            buildFishingRodAndBobber();
+            spawnInitialFishes();
+            initAmbientParticles();
+        }
+
+        function setupLights() {
+            hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e3a5f, 0.95);
+            scene.add(hemiLight);
+
+            sunLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
+            sunLight.position.set(18, 28, 22);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 1024;
+            sunLight.shadow.mapSize.height = 1024;
+            sunLight.shadow.camera.near = 1;
+            sunLight.shadow.camera.far = 85;
+            const d = 24;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            scene.add(sunLight);
+
+            // Gökyüzünde parlayan güneş küresi
+            const sunSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(3.2, 24, 24),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            sunSphere.position.set(32, 42, 65);
+            scene.add(sunSphere);
+        }
+
+        function buildEnvironment() {
+            // 1. Göl Tabanı (Su altından görünen derin kumlu zemin)
+            const lakeBed = new THREE.Mesh(
+                new THREE.PlaneGeometry(160, 160, 24, 24),
+                new THREE.MeshStandardMaterial({
+                    color: 0x1e3a5f,
+                    roughness: 0.95,
+                    metalness: 0.05
+                })
+            );
+            lakeBed.rotation.x = -Math.PI / 2;
+            lakeBed.position.y = -9.5;
+            scene.add(lakeBed);
+
+            // 2. Kıyı Tepesi ve Çimenlik Alan (Z < 0 tarafı)
+            const shoreGeo = new THREE.BoxGeometry(48, 3.2, 18);
+            const shoreMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.9 });
+            const shore = new THREE.Mesh(shoreGeo, shoreMat);
+            shore.position.set(0, -0.4, -7.5);
+            shore.receiveShadow = true;
+            scene.add(shore);
+
+            // 3. Detaylı 3D Ahşap İskele
+            const dockGroup = new THREE.Group();
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82 });
+            const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+
+            // İskele Tahtaları
+            for (let i = 0; i < 11; i++) {
+                const plank = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 0.62), woodMat);
+                plank.position.set(0, 1.15, -1.5 + i * 0.68);
+                plank.castShadow = true;
+                plank.receiveShadow = true;
+                dockGroup.add(plank);
+            }
+
+            // Yan Kirişler ve Kazıklar
+            [-1.35, 1.35].forEach(xSide => {
+                const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 7.6), darkWoodMat);
+                beam.position.set(xSide, 0.98, 1.9);
+                dockGroup.add(beam);
+
+                [0.2, 2.8, 5.1].forEach(zPost => {
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 4.2, 10), darkWoodMat);
+                    post.position.set(xSide, -0.6, zPost);
+                    post.castShadow = true;
+                    dockGroup.add(post);
+                });
+            });
+
+            // İskele Ucu Babaları ve Halat
+            [-1.35, 1.35].forEach(xSide => {
+                const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.75, 12), darkWoodMat);
+                bollard.position.set(xSide, 1.5, 5.1);
+                bollard.castShadow = true;
+                dockGroup.add(bollard);
+            });
+
+            // İskele Üzerinde Ahşap Kova
+            const bucket = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.24, 0.55, 14),
+                new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 })
+            );
+            bucket.position.set(-1.05, 1.5, 3.8);
+            bucket.castShadow = true;
+            dockGroup.add(bucket);
+
+            // İskele Feneri (Perks sekmesinden açılınca parlar)
+            const lanternStand = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.4, 8), darkWoodMat);
+            lanternStand.position.set(1.35, 2.2, 5.1);
+            dockGroup.add(lanternStand);
+
+            lanternMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.22, 14, 14),
+                new THREE.MeshBasicMaterial({ color: 0x475569 })
+            );
+            lanternMesh.position.set(1.35, 2.95, 5.1);
+            dockGroup.add(lanternMesh);
+
+            lanternLight = new THREE.PointLight(0xfbbf24, 0, 18);
+            lanternLight.position.set(1.35, 2.95, 5.1);
+            dockGroup.add(lanternLight);
+
+            scene.add(dockGroup);
+
+            // 4. Kıyı Kayaları ve Stilize Çam Ağaçları
+            const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88, flatShading: true });
+            const rockCoords = [
+                [-4.2, 1.1, -0.5, 1.2], [-5.5, 1.2, 0.4, 0.8], [3.8, 1.1, -0.3, 1.4],
+                [5.4, 1.1, 0.5, 0.9], [-8.5, 1.2, -1.2, 1.6], [8.2, 1.2, -1.0, 1.5]
+            ];
+            rockCoords.forEach(([rx, ry, rz, rs]) => {
+                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat);
+                rock.position.set(rx, ry, rz);
+                rock.rotation.set(Math.random(), Math.random(), 0);
+                rock.castShadow = true;
+                rock.receiveShadow = true;
+                scene.add(rock);
+            });
+
+            // Çam Ağaçları
+            const treePositions = [
+                [-7.5, 1.2, -3.5, 1.2], [-11, 1.2, -5.5, 1.5], [-4.8, 1.2, -5.2, 1.0],
+                [6.8, 1.2, -3.8, 1.3], [10.5, 1.2, -5.0, 1.6], [13.5, 1.2, -3.2, 1.1]
+            ];
+            treePositions.forEach(([tx, ty, tz, ts]) => {
+                const tree = createPineTree(ts);
+                tree.position.set(tx, ty, tz);
+                scene.add(tree);
+            });
+
+            // 5. Uzak Dağ Silüetleri (Gölün karşı kıyısı)
+            const mountainMat = new THREE.MeshStandardMaterial({
+                color: 0x3b82f6,
+                roughness: 0.95,
+                flatShading: true
+            });
+            for (let i = -3; i <= 3; i++) {
+                const h = 14 + Math.abs(Math.sin(i * 1.7)) * 14;
+                const r = 14 + Math.abs(Math.cos(i * 2.1)) * 8;
+                const mtn = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mountainMat);
+                mtn.position.set(i * 19, h * 0.42 - 1, 68 + (i % 2) * 8);
+                scene.add(mtn);
+            }
+
+            // 6. 3D Bulutlar
+            for (let i = 0; i < 7; i++) {
+                const cloud = create3DCloud();
+                cloud.position.set(-45 + i * 16, 16 + (i % 3) * 3, 35 + (i % 2) * 18);
+                scene.add(cloud);
+                clouds3D.push(cloud);
+            }
+        }
+
+        function createPineTree(scale) {
+            const group = new THREE.Group();
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.22, 0.34, 1.8, 8),
+                new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 })
+            );
+            trunk.position.y = 0.9;
+            trunk.castShadow = true;
+            group.add(trunk);
+
+            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85, flatShading: true });
+            [0, 1, 2].forEach(level => {
+                const cone = new THREE.Mesh(
+                    new THREE.ConeGeometry(1.55 - level * 0.35, 2.1, 7),
+                    foliageMat
+                );
+                cone.position.y = 2.1 + level * 1.15;
+                cone.castShadow = true;
+                group.add(cone);
+            });
+
+            group.scale.setScalar(scale);
+            return group;
+        }
+
+        function create3DCloud() {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.9,
+                flatShading: true
+            });
+            const puffs = [
+                [0, 0, 0, 2.2], [1.8, -0.3, 0.4, 1.7], [-1.7, -0.2, -0.3, 1.8], [0.6, 0.7, -0.2, 1.6]
+            ];
+            puffs.forEach(([x, y, z, r]) => {
+                const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), mat);
+                m.position.set(x, y, z);
+                group.add(m);
+            });
+            return group;
+        }
+
+        function buildWater() {
+            // Yarı saydam, vertex dalga animasyonlu 3D göl yüzeyi
+            waterGeo = new THREE.PlaneGeometry(140, 110, 64, 54);
+            waterGeo.rotateX(-Math.PI / 2);
+
+            const posAttr = waterGeo.attributes.position;
+            waterBasePositions = new Float32Array(posAttr.array.length);
+            waterBasePositions.set(posAttr.array);
+
+            const waterMat = new THREE.MeshPhysicalMaterial({
+                color: 0x0284c7,
+                emissive: 0x0369a1,
+                emissiveIntensity: 0.18,
+                roughness: 0.14,
+                metalness: 0.1,
+                transparent: true,
+                opacity: 0.76,
+                side: THREE.DoubleSide
+            });
+
+            waterMesh = new THREE.Mesh(waterGeo, waterMat);
+            waterMesh.position.set(0, 0, 32);
+            waterMesh.receiveShadow = true;
+            scene.add(waterMesh);
+        }
+
+        function buildFishingRodAndBobber() {
+            // Dinamik Bükülebilen Segmentli 3D Olta Kamışı
+            rodGroup = new THREE.Group();
+            rodGroup.position.set(0.55, 1.85, 4.35);
+            scene.add(rodGroup);
+
+            const rodItem = getEquippedItem('rods');
+            const segCount = 6;
+            rodSegments = [];
+
+            let parentObj = rodGroup;
+            for (let i = 0; i < segCount; i++) {
+                const segLen = 0.72;
+                const rBot = 0.045 * (1 - i * 0.11);
+                const rTop = 0.045 * (1 - (i + 1) * 0.11);
+                const geo = new THREE.CylinderGeometry(rTop, rBot, segLen, 10);
+                geo.translate(0, segLen / 2, 0);
+
+                const mat = new THREE.MeshStandardMaterial({
+                    color: i === 0 ? 0x292524 : (i % 2 === 0 ? rodItem.color : rodItem.accent),
+                    roughness: 0.35,
+                    metalness: 0.3
+                });
+
+                const segMesh = new THREE.Mesh(geo, mat);
+                segMesh.position.y = i === 0 ? 0 : segLen;
+                segMesh.castShadow = true;
+                parentObj.add(segMesh);
+                rodSegments.push(segMesh);
+                parentObj = segMesh;
+            }
+
+            // Kamış Makarası
+            reelMesh = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.13, 0.13, 0.18, 14),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.25 })
+            );
+            reelMesh.rotation.z = Math.PI / 2;
+            reelMesh.position.set(0.1, 0.55, 0.08);
+            rodGroup.add(reelMesh);
+
+            // 3D Şamandıra (Bobber)
+            bobberGroup = new THREE.Group();
+            const topHalf = new THREE.Mesh(
+                new THREE.SphereGeometry(0.24, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+                new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 })
+            );
+            const botHalf = new THREE.Mesh(
+                new THREE.SphereGeometry(0.24, 16, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+                new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+            );
+            const antenna = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.025, 0.025, 0.45, 8),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            antenna.position.y = 0.25;
+            bobberGroup.add(topHalf, botHalf, antenna);
+            scene.add(bobberGroup);
+
+            // Su Altı Yem / İğne Küresi
+            hookMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.16, 12, 12),
+                new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 0.4 })
+            );
+            scene.add(hookMesh);
+
+            // 3D Misina Çizgisi
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(0, 0, 0)
+            ]);
+            const lineMat = new THREE.LineBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.85 });
+            fishingLine = new THREE.Line(lineGeo, lineMat);
+            scene.add(fishingLine);
+        }
+
+        function updateRodAppearance() {
+            const rodItem = getEquippedItem('rods');
+            rodSegments.forEach((seg, idx) => {
+                if (idx > 0) {
+                    seg.material.color.setHex(idx % 2 === 0 ? rodItem.color : rodItem.accent);
+                }
+            });
+        }
+
+        function create3DFishModel(species) {
+            const group = new THREE.Group();
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: species.bodyColor,
+                roughness: 0.35,
+                metalness: species.isLegendary ? 0.45 : 0.15
+            });
+            const finMat = new THREE.MeshStandardMaterial({
+                color: species.finColor,
+                roughness: 0.45,
+                side: THREE.DoubleSide
+            });
+
+            // Ana Gövde (Elipsoid form)
+            const bodyGeo = new THREE.SphereGeometry(0.42, 16, 12);
+            bodyGeo.scale(1.85, 0.85, 0.58);
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            group.add(body);
+
+            // Kuyruk (Hareketli pivot)
+            const tailPivot = new THREE.Group();
+            tailPivot.position.set(-0.72, 0, 0);
+            const tailGeo = new THREE.ConeGeometry(0.36, 0.58, 4);
+            tailGeo.rotateZ(Math.PI / 2);
+            tailGeo.scale(1, 1, 0.25);
+            const tail = new THREE.Mesh(tailGeo, finMat);
+            tail.position.x = -0.22;
+            tailPivot.add(tail);
+            group.add(tailPivot);
+
+            // Sırt Yüzgeci
+            const dorsalGeo = new THREE.ConeGeometry(0.24, 0.42, 4);
+            dorsalGeo.scale(1.4, 1, 0.2);
+            const dorsal = new THREE.Mesh(dorsalGeo, finMat);
+            dorsal.position.set(-0.05, 0.38, 0);
+            dorsal.rotation.z = -0.25;
+            group.add(dorsal);
+
+            // Gözler
+            const eyeGeo = new THREE.SphereGeometry(0.065, 8, 8);
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const pupilGeo = new THREE.SphereGeometry(0.035, 8, 8);
+            const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+            [-0.18, 0.18].forEach(zSide => {
+                const eye = new THREE.Mesh(eyeGeo, eyeMat);
+                eye.position.set(0.52, 0.1, zSide);
+                const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+                pupil.position.set(0.55, 0.1, zSide * 1.12);
+                group.add(eye, pupil);
+            });
+
+            // Balık Bulucu Sonar Halkası (Perk açıksa görünür)
+            const sonarRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.65, 0.78, 24),
+                new THREE.MeshBasicMaterial({
+                    color: species.rarityHex,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.75
+                })
+            );
+            sonarRing.rotation.x = -Math.PI / 2;
+            sonarRing.visible = hasPerk('sonar');
+            group.add(sonarRing);
+
+            group.scale.setScalar(species.scale);
+            return { mesh: group, tailPivot, sonarRing };
+        }
+
+        function spawnInitialFishes() {
+            for (let i = 0; i < 14; i++) {
+                spawnSingleFish(true);
+            }
+        }
+
+        function spawnSingleFish(randomPos = false) {
+            const baitItem = getEquippedItem('baits');
+            const boost = baitItem.rarityBoost;
+
+            const pool = [];
+            FISH_CATALOG.forEach(sp => {
+                let weight = 10;
+                if (sp.rarity === 'SIRADAN') weight = 30;
+                else if (sp.rarity === 'NADİR') weight = Math.round(14 + boost * 22);
+                else if (sp.rarity === 'DESTANSI') weight = Math.round(5 + boost * 16);
+                else if (sp.rarity === 'EFSANEVİ') weight = Math.round(2 + boost * 12);
+                for (let k = 0; k < weight; k++) pool.push(sp);
+            });
+
+            const species = pool[Math.floor(Math.random() * pool.length)];
+            const model = create3DFishModel(species);
+
+            const dir = Math.random() > 0.5 ? 1 : -1;
+            const y = species.depthMin + Math.random() * (species.depthMax - species.depthMin);
+            const z = 7.5 + Math.random() * 19;
+            const x = randomPos ? (-14 + Math.random() * 28) : (dir === 1 ? -18 : 18);
+
+            model.mesh.position.set(x, y, z);
+            model.mesh.rotation.y = dir === 1 ? 0 : Math.PI;
+            scene.add(model.mesh);
+
+            lakeFishes.push({
+                species,
+                mesh: model.mesh,
+                tailPivot: model.tailPivot,
+                sonarRing: model.sonarRing,
+                dir,
+                speed: species.speed * (0.85 + Math.random() * 0.3),
+                phase: Math.random() * Math.PI * 2,
+                baseY: y
+            });
+        }
+
+        function initAmbientParticles() {
+            const bubbleGeo = new THREE.SphereGeometry(0.06, 6, 6);
+            const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45 });
+            for (let i = 0; i < 28; i++) {
+                const b = new THREE.Mesh(bubbleGeo, bubbleMat);
+                b.position.set(-14 + Math.random() * 28, -8 + Math.random() * 7.5, 6 + Math.random() * 20);
+                scene.add(b);
+                underwaterBubbles.push({ mesh: b, speed: 0.6 + Math.random() * 1.1 });
+            }
+        }
+
+        function createSplashEffect(pos) {
+            const geo = new THREE.SphereGeometry(0.09, 6, 6);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.9 });
+            for (let i = 0; i < 18; i++) {
+                const p = new THREE.Mesh(geo, mat);
+                p.position.copy(pos);
+                const angle = Math.random() * Math.PI * 2;
+                const spd = 1.2 + Math.random() * 2.8;
+                scene.add(p);
+                splashParticles.push({
+                    mesh: p,
+                    vel: new THREE.Vector3(Math.cos(angle) * spd, 2.5 + Math.random() * 3.5, Math.sin(angle) * spd),
+                    life: 1.0
+                });
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. 3D ANİMASYON VE FİZİK DÖNGÜSÜ
+         * ============================================================================
+         */
+        function updateScene(dt, elapsed) {
+            // 1. Dinamik 3D Su Dalgaları
+            const posAttr = waterGeo.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+                const bx = waterBasePositions[i * 3];
+                const bz = waterBasePositions[i * 3 + 2];
+                const wave = Math.sin(bx * 0.35 + elapsed * 2.2) * 0.14 + Math.cos(bz * 0.28 + elapsed * 1.8) * 0.12;
+                posAttr.setY(i, wave);
+            }
+            posAttr.needsUpdate = true;
+            waterGeo.computeVertexNormals();
+
+            // 2. Bulut Hareketi
+            clouds3D.forEach(c => {
+                c.position.x += dt * 0.65;
+                if (c.position.x > 55) c.position.x = -55;
+            });
+
+            // 3. Su Altı Kabarcıkları
+            underwaterBubbles.forEach(b => {
+                b.mesh.position.y += b.speed * dt;
+                if (b.mesh.position.y > -0.2) {
+                    b.mesh.position.y = -8.5;
+                }
+            });
+
+            // 4. Su Sıçrama Parçacıkları
+            for (let i = splashParticles.length - 1; i >= 0; i--) {
+                const sp = splashParticles[i];
+                sp.vel.y -= 9.8 * dt;
+                sp.mesh.position.addScaledVector(sp.vel, dt);
+                sp.life -= dt * 1.8;
+                sp.mesh.scale.setScalar(Math.max(0.01, sp.life));
+                if (sp.life <= 0) {
+                    scene.remove(sp.mesh);
+                    splashParticles.splice(i, 1);
+                }
+            }
+
+            // 5. Kamış Bükülme ve Açı Animasyonu
+            let basePitch = 0.58;
+            let bendAmount = 0.03;
+
+            if (state.phase === 'CHARGING') {
+                basePitch = 0.15 - state.castPower * 0.45;
+                bendAmount = 0.02;
+            } else if (state.phase === 'CASTING') {
+                basePitch = 0.85;
+                bendAmount = 0.08;
+            } else if (state.phase === 'BITING') {
+                basePitch = 0.52;
+                bendAmount = 0.16 + Math.sin(elapsed * 32) * 0.04;
+            } else if (state.phase === 'REELING') {
+                basePitch = 0.42;
+                bendAmount = 0.22 + Math.sin(elapsed * 22) * 0.045;
+                reelMesh.rotation.x += dt * 18;
+            }
+
+            rodGroup.rotation.x += (basePitch - rodGroup.rotation.x) * 0.15;
+            rodSegments.forEach((seg, idx) => {
+                if (idx > 0) {
+                    seg.rotation.x += (bendAmount * (idx * 0.38) - seg.rotation.x) * 0.18;
+                }
+            });
+
+            // Kamış ucunun dünya koordinatını bul
+            const tipSeg = rodSegments[rodSegments.length - 1];
+            const rodTipWorld = new THREE.Vector3(0, 0.72, 0);
+            tipSeg.localToWorld(rodTipWorld);
+
+            // 6. Şamandıra, İğne ve Misina Güncellemesi
+            if (state.phase === 'IDLE' || state.phase === 'CHARGING') {
+                bobberCurrent.set(rodTipWorld.x, rodTipWorld.y - 0.55, rodTipWorld.z);
+                bobberGroup.position.copy(bobberCurrent);
+                hookMesh.position.set(bobberCurrent.x, bobberCurrent.y - 0.35, bobberCurrent.z);
+            } else if (state.phase === 'CASTING') {
+                state.castProgress += dt * 1.9;
+                const t = Math.min(1, state.castProgress);
+                bobberCurrent.lerpVectors(rodTipWorld, bobberTarget, t);
+                bobberCurrent.y += Math.sin(t * Math.PI) * 3.4;
+                bobberGroup.position.copy(bobberCurrent);
+                hookMesh.position.copy(bobberCurrent);
+
+                if (t >= 1) {
+                    bobberCurrent.y = 0;
+                    state.phase = 'WAITING';
+                    sfx.playSplash();
+                    createSplashEffect(bobberCurrent);
+                    updateHUD();
+                }
+            } else if (state.phase === 'WAITING' || state.phase === 'BITING' || state.phase === 'REELING') {
+                const bobY = state.phase === 'BITING' ? Math.sin(elapsed * 30) * 0.25 - 0.15 : Math.sin(elapsed * 3.5) * 0.08;
+                bobberGroup.position.set(bobberCurrent.x, bobY, bobberCurrent.z);
+
+                // İğne derinliği (Beklerken kademeli derine iner, basılı tutunca yukarı çıkar)
+                if (state.phase === 'WAITING') {
+                    const targetDepth = state.isPressing ? -0.8 : -4.8;
+                    hookMesh.position.x = bobberCurrent.x + Math.sin(elapsed * 2) * 0.18;
+                    hookMesh.position.z = bobberCurrent.z;
+                    hookMesh.position.y += (targetDepth - hookMesh.position.y) * dt * 1.4;
+                } else if (state.targetFish) {
+                    hookMesh.position.copy(state.targetFish.mesh.position);
+                }
+            }
+
+            // Misina noktalarını güncelle
+            const linePositions = fishingLine.geometry.attributes.position;
+            linePositions.setXYZ(0, rodTipWorld.x, rodTipWorld.y, rodTipWorld.z);
+            linePositions.setXYZ(1, bobberGroup.position.x, bobberGroup.position.y, bobberGroup.position.z);
+            linePositions.setXYZ(2, hookMesh.position.x, hookMesh.position.y, hookMesh.position.z);
+            linePositions.needsUpdate = true;
+
+            // 7. Balık Yapay Zekası ve Yeme Yönelme
+            while (lakeFishes.length < 14) {
+                spawnSingleFish(false);
+            }
+
+            const baitItem = getEquippedItem('baits');
+            const attractDist = baitItem.attractRadius;
+
+            for (let i = lakeFishes.length - 1; i >= 0; i--) {
+                const f = lakeFishes[i];
+                f.sonarRing.visible = hasPerk('sonar');
+                f.phase += dt * 7 * f.speed;
+                f.tailPivot.rotation.y = Math.sin(f.phase) * 0.38;
+
+                if (f === state.targetFish) {
+                    if (state.phase === 'REELING') {
+                        // Çekildikçe şamandıraya ve kıyıya yaklaşır
+                        const pullLerp = state.reel.progress;
+                        f.mesh.position.x += (bobberCurrent.x - f.mesh.position.x) * dt * 2;
+                        f.mesh.position.z += ((bobberCurrent.z * (1 - pullLerp * 0.45)) - f.mesh.position.z) * dt * 2;
+                        f.mesh.position.y += ((-2.5 * (1 - pullLerp) - 0.4) - f.mesh.position.y) * dt * 2;
+                        f.mesh.rotation.y += Math.sin(elapsed * 24) * 0.12;
+                    }
+                    continue;
+                }
+
+                // Oltadaki yeme ilgi duyma
+                if (state.phase === 'WAITING' && !state.targetFish) {
+                    const dist = f.mesh.position.distanceTo(hookMesh.position);
+                    if (dist < attractDist) {
+                        const dirVec = new THREE.Vector3().subVectors(hookMesh.position, f.mesh.position).normalize();
+                        f.mesh.position.addScaledVector(dirVec, f.speed * 1.45 * dt);
+                        f.mesh.rotation.y = Math.atan2(-dirVec.z, dirVec.x);
+
+                        if (dist < 0.65) {
+                            state.targetFish = f;
+                            state.phase = 'BITING';
+                            state.biteTimer = 1.85;
+                            sfx.playBite();
+                            createSplashEffect(bobberGroup.position);
+                            updateHUD();
+                        }
+                        continue;
+                    }
+                }
+
+                // Normal yüzme
+                f.mesh.position.x += f.dir * f.speed * dt;
+                f.mesh.position.y = f.baseY + Math.sin(elapsed * 2 + i) * 0.18;
+                f.mesh.rotation.y = f.dir === 1 ? 0 : Math.PI;
+
+                if ((f.dir === 1 && f.mesh.position.x > 20) || (f.dir === -1 && f.mesh.position.x < -20)) {
+                    scene.remove(f.mesh);
+                    lakeFishes.splice(i, 1);
+                }
+            }
+
+            // 8. 3D Vitrin Balığı Döndürme (SHOWCASE aşamasında)
+            if (state.phase === 'SHOWCASE' && showcaseFishMesh) {
+                showcaseFishMesh.rotation.y += dt * 1.5;
+                showcaseFishMesh.position.y = 2.65 + Math.sin(elapsed * 3) * 0.08;
+            }
+
+            // 9. Dinamik 3D Kamera Geçişleri
+            updateCamera(dt);
+        }
+
+        function updateCamera(dt) {
+            const targetCamPos = new THREE.Vector3();
+            const targetLookAt = new THREE.Vector3();
+
+            if (state.cameraMode === 'OVERVIEW') {
+                targetCamPos.set(9.5, 6.8, -1.5);
+                targetLookAt.set(0, 0.2, 11);
+            } else if (state.phase === 'SHOWCASE') {
+                targetCamPos.set(0, 2.75, 2.2);
+                targetLookAt.set(0, 2.6, 5.2);
+            } else if (state.phase === 'CASTING' || state.phase === 'WAITING' || state.phase === 'BITING') {
+                targetCamPos.set(3.2, 3.6, bobberCurrent.z * 0.22);
+                targetLookAt.set(bobberCurrent.x * 0.7, -0.3, bobberCurrent.z);
+            } else if (state.phase === 'REELING') {
+                targetCamPos.set(2.8, 3.1, bobberCurrent.z * 0.25);
+                targetLookAt.set(bobberCurrent.x * 0.7, -0.5, bobberCurrent.z * 0.9);
+            } else {
+                // IDLE & CHARGING
+                targetCamPos.set(3.6, 3.8, -1.4);
+                targetLookAt.set(0.3, 1.1, 9.5);
+            }
+
+            camera.position.lerp(targetCamPos, dt * 3.5);
+            if (!camera.userData.currentLook) camera.userData.currentLook = targetLookAt.clone();
+            camera.userData.currentLook.lerp(targetLookAt, dt * 4.5);
+            camera.lookAt(camera.userData.currentLook);
+        }
+
+        /**
+         * ============================================================================
+         * 6. OYNANIŞ MEKANİKLERİ VE MİNİ OYUN MANTIĞI
+         * ============================================================================
+         */
+        function updateGameplayLogic(dt) {
+            if (state.phase === 'CHARGING') {
+                state.castPower += state.castDir * dt * 1.15;
+                if (state.castPower >= 1) {
+                    state.castPower = 1;
+                    state.castDir = -1;
+                } else if (state.castPower <= 0.1) {
+                    state.castPower = 0.1;
+                    state.castDir = 1;
+                }
+                const pct = Math.round(state.castPower * 100);
+                document.getElementById('cast-power-pct').textContent = `%${pct}`;
+                document.getElementById('cast-power-fill').style.width = `${pct}%`;
+            }
+
+            if (state.phase === 'BITING') {
+                state.biteTimer -= dt;
+                if (state.biteTimer <= 0) {
+                    // Balık kaçtı
+                    state.targetFish = null;
+                    state.phase = 'WAITING';
+                    sfx.playEscape();
+                    updateHUD();
+                }
+            }
+
+            if (state.phase === 'REELING' && state.targetFish) {
+                const r = state.reel;
+                const diff = state.targetFish.species.difficulty;
+                const rodItem = getEquippedItem('rods');
+                const reelItem = getEquippedItem('reels');
+
+                // Balık rastgele hareket eder
+                r.moveTimer -= dt;
+                if (r.moveTimer <= 0) {
+                    r.fishTarget = 0.12 + Math.random() * 0.76;
+                    r.moveTimer = Math.max(0.32, (1.3 - diff * 0.28) + Math.random() * 0.5);
+                }
+
+                const accel = (r.fishTarget - r.fishPos) * (2.4 + diff * 1.1);
+                r.fishVel = (r.fishVel + accel * dt) * 0.9;
+                r.fishPos = Math.max(0.06, Math.min(0.94, r.fishPos + r.fishVel * dt * 14));
+
+                // Oyuncu yeşil bölgeyi kontrol eder
+                if (state.isPressing) {
+                    r.barVel += 2.3 * dt;
+                } else {
+                    r.barVel -= 2.1 * dt;
+                }
+                r.barVel *= 0.89;
+                r.barPos = Math.max(0.14, Math.min(0.86, r.barPos + r.barVel * dt * 14));
+
+                const greenWidth = Math.min(0.5, 0.25 + rodItem.greenZoneBonus);
+                const inZone = Math.abs(r.fishPos - r.barPos) <= greenWidth / 2;
+
+                if (inZone) {
+                    r.progress += (0.28 + reelItem.reelSpeedBonus * 35) * dt;
+                    r.soundTick++;
+                    if (r.soundTick % 6 === 0) sfx.playReelClick();
+                } else {
+                    r.progress -= Math.max(0.11, (0.22 - reelItem.escapeResist * 25)) * dt;
+                }
+
+                // UI Çubuklarını Güncelle
+                const greenEl = document.getElementById('reeling-green-zone');
+                const leftPct = Math.max(0, Math.min(100 - greenWidth * 100, (r.barPos - greenWidth / 2) * 100));
+                greenEl.style.left = `${leftPct}%`;
+                greenEl.style.width = `${greenWidth * 100}%`;
+
+                document.getElementById('reeling-fish-marker').style.left = `${r.fishPos * 100}%`;
+                document.getElementById('reeling-progress-fill').style.width = `${Math.max(0, Math.min(100, r.progress * 100))}%`;
+
+                if (r.progress >= 1) {
+                    completeFishCatch(state.targetFish);
+                } else if (r.progress <= 0) {
+                    sfx.playEscape();
+                    scene.remove(state.targetFish.mesh);
+                    lakeFishes = lakeFishes.filter(f => f !== state.targetFish);
+                    state.targetFish = null;
+                    state.phase = 'IDLE';
+                    updateHUD();
+                }
+            }
+        }
+
+        function completeFishCatch(fishObj) {
+            sfx.playCatchVictory();
+            const sp = fishObj.species;
+            const weight = +(sp.minWeight + Math.random() * (sp.maxWeight - sp.minWeight)).toFixed(2);
+            const charmMult = hasPerk('charm') ? 1.35 : 1.0;
+            const reward = Math.round(sp.baseValue * (0.85 + (weight / sp.maxWeight) * 0.45) * charmMult);
+
+            state.coins += reward;
+            state.totalCaught += 1;
+
+            let isNewRecord = false;
+            if (!state.caughtHistory[sp.id]) {
+                state.caughtHistory[sp.id] = { count: 0, recordWeight: 0 };
+            }
+            state.caughtHistory[sp.id].count += 1;
+            if (weight > state.caughtHistory[sp.id].recordWeight) {
+                state.caughtHistory[sp.id].recordWeight = weight;
+                isNewRecord = true;
+            }
+
+            // Göldeki balığı kaldır ve yerine yenisini ekle
+            scene.remove(fishObj.mesh);
+            lakeFishes = lakeFishes.filter(f => f !== fishObj);
+            spawnSingleFish(false);
+
+            // 3D Kameranın Önünde Yakalanan Balığı Sergile!
+            if (showcaseFishMesh) scene.remove(showcaseFishMesh);
+            const showcaseModel = create3DFishModel(sp);
+            showcaseFishMesh = showcaseModel.mesh;
+            showcaseFishMesh.position.set(0, 2.65, 5.2);
+            showcaseFishMesh.scale.setScalar(Math.min(1.4, sp.scale * 0.95));
+            scene.add(showcaseFishMesh);
+
+            state.targetFish = null;
+            state.isPressing = false;
+            state.phase = 'SHOWCASE';
+
+            // Modal Bilgilerini Doldur
+            const badge = document.getElementById('catch-rarity-tag');
+            badge.textContent = sp.rarity;
+            badge.className = `px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider border ${sp.rarityBadge}`;
+
+            document.getElementById('catch-new-record').classList.toggle('hidden', !isNewRecord);
+            document.getElementById('catch-species-name').textContent = sp.name;
+            document.getElementById('catch-desc').textContent = sp.desc;
+            document.getElementById('catch-weight-val').textContent = `${weight} kg`;
+            document.getElementById('catch-reward-val').textContent = `+${reward} 🪙`;
+
+            document.getElementById('catch-modal').classList.remove('hidden');
+            updateHUD();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, clock.getDelta());
+            const elapsed = clock.getElapsedTime();
+            updateGameplayLogic(dt);
+            updateScene(dt, elapsed);
+            renderer.render(scene, camera);
+        }
+
+        /**
+         * ============================================================================
+         * 7. HUD, DÜKKAN VE ANSİKLOPEDİ ARAYÜZ YÖNETİMİ
+         * ============================================================================
+         */
+        function updateHUD() {
+            document.getElementById('hud-coins').textContent = state.coins;
+            document.getElementById('hud-caught').textContent = state.totalCaught;
+            document.getElementById('shop-coins').textContent = state.coins;
+
+            const castUI = document.getElementById('cast-power-ui');
+            const biteUI = document.getElementById('bite-alert-ui');
+            const reelUI = document.getElementById('reeling-ui');
+            const mainBtn = document.getElementById('main-action-btn');
+
+            castUI.classList.add('hidden');
+            biteUI.classList.add('hidden');
+            reelUI.classList.add('hidden');
+            mainBtn.classList.remove('hidden');
+
+            const badge = document.getElementById('guide-badge');
+            const title = document.getElementById('guide-title');
+            const desc = document.getElementById('guide-desc');
+            const icon = document.getElementById('action-icon');
+            const label = document.getElementById('action-label');
+
+            switch (state.phase) {
+                case 'IDLE':
+                    badge.textContent = 'ADIM 1 / 3';
+                    title.textContent = 'OLTA ATIŞI';
+                    desc.textContent = 'Basılı tutarak atış gücünü ayarla ve oltayı göle fırlat!';
+                    icon.textContent = '🎣';
+                    label.textContent = 'BASILI TUT & OLTA AT';
+                    break;
+                case 'CHARGING':
+                    castUI.classList.remove('hidden');
+                    badge.textContent = 'ADIM 1 / 3';
+                    title.textContent = 'GÜÇ AYARLANIYOR';
+                    desc.textContent = 'İstediğin mesafeye gelince bırak!';
+                    icon.textContent = '⚡';
+                    label.textContent = 'BIRAK VE FIRLAT!';
+                    break;
+                case 'CASTING':
+                    badge.textContent = 'ATIŞ';
+                    title.textContent = 'ŞAMANDIRA HAVADA';
+                    desc.textContent = 'Yem suya iniyor, hazır ol...';
+                    icon.textContent = '🌊';
+                    label.textContent = 'SUYA İNİYOR...';
+                    break;
+                case 'WAITING':
+                    badge.textContent = 'ADIM 2 / 3';
+                    title.textContent = 'BEKLE & DERİNLİK AYARLA';
+                    desc.textContent = 'Balıkların yeme yaklaşmasını bekle. (Basılı tutarak yemi yukarı çekebilirsin)';
+                    icon.textContent = '⏳';
+                    label.textContent = 'YEMİ YUKARI ÇEK (BASILI TUT)';
+                    break;
+                case 'BITING':
+                    biteUI.classList.remove('hidden');
+                    badge.textContent = 'ADIM 2 / 3';
+                    title.textContent = 'BALIK YEME VURDU!';
+                    desc.textContent = 'Hemen tıkla ve tasmalama yap!';
+                    icon.textContent = '❗';
+                    label.textContent = 'HEMEN TASMALA! (TIKLA)';
+                    break;
+                case 'REELING':
+                    reelUI.classList.remove('hidden');
+                    document.getElementById('reeling-fish-name').textContent = state.targetFish ? state.targetFish.species.name : 'Balık';
+                    badge.textContent = 'ADIM 3 / 3';
+                    title.textContent = 'MÜCADELE & ÇEKME';
+                    desc.textContent = 'Basılı tutup bırakarak balığı yeşil bölgenin içinde tut!';
+                    icon.textContent = '💪';
+                    label.textContent = 'BASILI TUT / BIRAK';
+                    break;
+                case 'SHOWCASE':
+                    mainBtn.classList.add('hidden');
+                    badge.textContent = 'BAŞARILI AV!';
+                    title.textContent = 'TEBRİKLER!';
+                    desc.textContent = 'Harika bir balık yakaladın! Altınını topla ve yeni avlara çık.';
+                    break;
+            }
+        }
+
+        function renderShopItems() {
+            document.getElementById('shop-coins').textContent = state.coins;
+            const grid = document.getElementById('shop-items-grid');
+            grid.innerHTML = '';
+
+            // Sekme stillerini güncelle
+            document.querySelectorAll('.shop-tab-btn').forEach(btn => {
+                const isActive = btn.dataset.shopTab === state.activeShopTab;
+                btn.className = isActive
+                    ? 'shop-tab-btn px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm bg-amber-500 text-slate-950 shrink-0 shadow-md'
+                    : 'shop-tab-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm btn-glass text-slate-200 shrink-0';
+            });
+
+            const tab = state.activeShopTab;
+            const items = SHOP_DATA[tab];
+
+            items.forEach(item => {
+                const isPerk = tab === 'perks';
+                const isOwned = state.owned[tab].includes(item.id);
+                const isEquipped = !isPerk && state.equipped[tab.slice(0, -1)] === item.id;
+                const canAfford = state.coins >= item.price;
+
+                let btnText = `🪙 ${item.price} Satın Al`;
+                let btnDisabled = !canAfford;
+                let btnClass = 'btn-primary text-slate-950';
+
+                if (isEquipped) {
+                    btnText = '✓ Kuşanıldı';
+                    btnDisabled = true;
+                    btnClass = 'bg-emerald-500/30 border border-emerald-400/50 text-emerald-200';
+                } else if (isOwned && isPerk) {
+                    btnText = '✓ Aktif';
+                    btnDisabled = true;
+                    btnClass = 'bg-emerald-500/30 border border-emerald-400/50 text-emerald-200';
+                } else if (isOwned) {
+                    btnText = 'Kuşan';
+                    btnDisabled = false;
+                    btnClass = 'bg-sky-500 hover:bg-sky-400 text-slate-950';
+                }
+
+                const card = document.createElement('div');
+                card.className = `glass-card rounded-2xl p-4 flex flex-col justify-between gap-3 ${isEquipped || (isOwned && isPerk) ? 'border-emerald-400/40' : ''}`;
+                card.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-900/80 border border-white/15 flex items-center justify-center text-2xl shrink-0">
+                            ${item.icon}
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-white text-sm sm:text-base leading-tight">${item.name}</h3>
+                            <p class="text-xs text-slate-300 mt-1 leading-relaxed">${item.desc}</p>
+                        </div>
+                    </div>
+                    <button ${btnDisabled ? 'disabled' : ''} data-item-id="${item.id}" class="w-full py-2.5 rounded-xl font-extrabold text-xs sm:text-sm transition-all ${btnClass}">
+                        ${btnText}
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+
+            grid.querySelectorAll('button[data-item-id]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.dataset.itemId;
+                    const item = items.find(i => i.id === id);
+                    const isPerk = tab === 'perks';
+                    const isOwned = state.owned[tab].includes(id);
+
+                    if (!isOwned) {
+                        if (state.coins < item.price) return;
+                        state.coins -= item.price;
+                        state.owned[tab].push(id);
+                        sfx.playBuy();
+                    }
+
+                    if (!isPerk) {
+                        state.equipped[tab.slice(0, -1)] = id;
+                        if (tab === 'rods') updateRodAppearance();
+                    } else if (id === 'lantern') {
+                        activateLanternAtmosphere();
+                    }
+
+                    renderShopItems();
+                    updateHUD();
+                });
+            });
+        }
+
+        function activateLanternAtmosphere() {
+            // Gün batımı / sıcak fener atmosferine geçiş
+            scene.background = new THREE.Color(0x1e1b4b);
+            scene.fog = new THREE.FogExp2(0x312e81, 0.013);
+            sunLight.color.setHex(0xf97316);
+            sunLight.intensity = 0.85;
+            hemiLight.color.setHex(0xfdba74);
+            hemiLight.intensity = 0.65;
+            lanternMesh.material.color.setHex(0xfef08a);
+            lanternLight.intensity = 2.8;
+        }
+
+        function renderEncyclopedia() {
+            const list = document.getElementById('encyclopedia-list');
+            list.innerHTML = '';
+
+            FISH_CATALOG.forEach(sp => {
+                const record = state.caughtHistory[sp.id];
+                const unlocked = !!record;
+
+                const card = document.createElement('div');
+                card.className = `glass-card rounded-2xl p-4 flex items-start gap-3 ${!unlocked ? 'opacity-65' : ''}`;
+                card.innerHTML = `
+                    <div class="w-12 h-12 rounded-2xl bg-slate-900/80 border border-white/15 flex items-center justify-center text-2xl shrink-0">
+                        ${unlocked ? '🐟' : '❓'}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="font-extrabold text-white text-sm sm:text-base truncate">${unlocked ? sp.name : 'Keşfedilmemiş Tür'}</h3>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${sp.rarityBadge} shrink-0">${sp.rarity}</span>
+                        </div>
+                        <p class="text-xs text-slate-300 mt-1 leading-snug">${sp.desc}</p>
+                        <div class="mt-2 pt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-bold">
+                            <span class="text-sky-300">${unlocked ? `Rekor: ${record.recordWeight} kg` : 'Rekor: --'}</span>
+                            <span class="text-amber-300">Değer: ~${sp.baseValue} 🪙</span>
+                        </div>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 8. ETKİLEŞİM OLAYLARI (FARE, DOKUNMATİK, KLAVYE)
+         * ============================================================================
+         */
+        function onInputStart(e) {
+            if (e && e.target && e.target.closest('button') && e.target.id !== 'main-action-btn') return;
+            if (!document.getElementById('shop-modal').classList.contains('hidden')) return;
+            if (!document.getElementById('book-modal').classList.contains('hidden')) return;
+            if (state.phase === 'SHOWCASE') return;
+
+            sfx.init();
+            state.isPressing = true;
+
+            if (state.phase === 'IDLE') {
+                state.phase = 'CHARGING';
+                state.castPower = 0.12;
+                state.castDir = 1;
+                updateHUD();
+            } else if (state.phase === 'BITING') {
+                // Balığı tasmala ve çekme mücadelesini başlat
+                state.phase = 'REELING';
+                state.reel.fishPos = 0.5;
+                state.reel.fishVel = 0;
+                state.reel.barPos = 0.5;
+                state.reel.barVel = 0;
+                state.reel.progress = 0.36;
+                sfx.playReelClick();
+                updateHUD();
+            }
+        }
+
+        function onInputEnd() {
+            if (!state.isPressing) return;
+            state.isPressing = false;
+
+            if (state.phase === 'CHARGING') {
+                const rodItem = getEquippedItem('rods');
+                const minZ = 8.5;
+                const maxZ = 18.5 + rodItem.castDistBonus;
+                const targetZ = minZ + state.castPower * (maxZ - minZ);
+                const targetX = (Math.random() - 0.5) * 3.5;
+
+                bobberTarget.set(targetX, 0, targetZ);
+                state.castProgress = 0;
+                state.phase = 'CASTING';
+                sfx.playCast();
+                updateHUD();
+            }
+        }
+
+        const webglEl = document.getElementById('webgl-container');
+        const actionBtn = document.getElementById('main-action-btn');
+
+        webglEl.addEventListener('mousedown', onInputStart);
+        window.addEventListener('mouseup', onInputEnd);
+
+        webglEl.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            onInputStart(e);
+        }, { passive: false });
+        window.addEventListener('touchend', onInputEnd);
+
+        actionBtn.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            onInputStart(e);
+        });
+        actionBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onInputStart(e);
+        }, { passive: false });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !e.repeat) {
+                e.preventDefault();
+                if (state.phase === 'SHOWCASE') {
+                    document.getElementById('btn-claim-fish').click();
+                } else {
+                    onInputStart(e);
+                }
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                onInputEnd();
+            }
+        });
+
+        // Modal ve Üst Menü Butonları
+        document.getElementById('btn-claim-fish').addEventListener('click', () => {
+            document.getElementById('catch-modal').classList.add('hidden');
+            if (showcaseFishMesh) {
+                scene.remove(showcaseFishMesh);
+                showcaseFishMesh = null;
+            }
+            state.phase = 'IDLE';
+            updateHUD();
+        });
+
+        document.getElementById('btn-open-shop').addEventListener('click', () => {
+            renderShopItems();
+            document.getElementById('shop-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-shop').addEventListener('click', () => {
+            document.getElementById('shop-modal').classList.add('hidden');
+        });
+
+        document.querySelectorAll('.shop-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.activeShopTab = btn.dataset.shopTab;
+                renderShopItems();
+            });
+        });
+
+        document.getElementById('btn-open-book').addEventListener('click', () => {
+            renderEncyclopedia();
+            document.getElementById('book-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-book').addEventListener('click', () => {
+            document.getElementById('book-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-camera-mode').addEventListener('click', (e) => {
+            state.cameraMode = state.cameraMode === 'DYNAMIC' ? 'OVERVIEW' : 'DYNAMIC';
+            e.currentTarget.textContent = state.cameraMode === 'DYNAMIC' ? '🎥' : '🔭';
+        });
+
+        document.getElementById('btn-mute').addEventListener('click', (e) => {
+            sfx.muted = !sfx.muted;
+            e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.onload = function () {
+            initThreeJS();
+            updateHUD();
+            animate();
+        };
+    </script>
+</body>
+</html>

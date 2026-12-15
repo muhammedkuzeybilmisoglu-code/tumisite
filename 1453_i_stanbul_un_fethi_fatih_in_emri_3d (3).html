@@ -1,0 +1,2601 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1453 İstanbul'un Fethi - Fatih'in Emri (3D)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #160e08;
+      color: #fef3c7;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    .title-font {
+      font-family: 'Cinzel', serif;
+    }
+
+    .ottoman-panel {
+      background: linear-gradient(180deg, rgba(44, 15, 15, 0.94) 0%, rgba(25, 11, 8, 0.96) 100%);
+      border: 1.5px solid rgba(212, 175, 55, 0.45);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 224, 130, 0.18);
+    }
+
+    .gold-btn {
+      background: linear-gradient(180deg, #e5b43c 0%, #b37d16 100%);
+      color: #1e1004;
+      border: 1px solid #ffe58f;
+      box-shadow: 0 4px 12px rgba(212, 175, 55, 0.28);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .gold-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .gold-btn:active {
+      transform: translateY(1px);
+    }
+
+    .crimson-btn {
+      background: linear-gradient(180deg, #9e1b1b 0%, #630d0d 100%);
+      color: #fff3c4;
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .crimson-btn:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .sector-btn.active-sector {
+      background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+      border-color: #fde68a;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Üst Komuta HUD Çubuğu -->
+  <header class="ottoman-panel px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2">
+      <span class="text-xl sm:text-2xl">⚔️</span>
+      <div>
+        <h1 class="title-font text-sm sm:text-base font-extrabold tracking-wide text-[#ffe48f]">
+          1453 İSTANBUL'UN FETHİ
+        </h1>
+        <div class="flex items-center gap-2 text-[11px] text-amber-200/85">
+          <span id="phaseBadge" class="font-semibold">Bölüm 1 • Komuta</span>
+          <span id="fpsCounter" class="px-1.5 py-0.2 rounded bg-black/40 text-amber-300 font-mono text-[10px]">60 FPS</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sayılar, Sur Direnci ve Fetih İlerlemesi -->
+    <div class="flex items-center gap-2 sm:gap-3 flex-1 max-w-md justify-center">
+      <div class="flex-1 min-w-[78px]">
+        <div class="flex justify-between text-[10px] sm:text-[11px] font-bold mb-0.5">
+          <span class="text-red-300">⚔️ Sayılar</span>
+          <span id="armyCountText">264 / 252</span>
+        </div>
+        <div class="w-full h-2 bg-black/60 rounded-full overflow-hidden border border-red-400/40 flex">
+          <div id="friendlyBar" class="h-full bg-gradient-to-r from-red-600 to-amber-400 transition-all duration-200" style="width: 51%;"></div>
+          <div id="enemyBar" class="h-full bg-gradient-to-r from-slate-500 to-slate-700 transition-all duration-200" style="width: 49%;"></div>
+        </div>
+      </div>
+
+      <div class="flex-1 min-w-[78px]">
+        <div class="flex justify-between text-[10px] sm:text-[11px] font-bold mb-0.5">
+          <span class="text-amber-200">🏰 Sur Direnci</span>
+          <span id="wallHpText">100%</span>
+        </div>
+        <div class="w-full h-2 bg-black/60 rounded-full overflow-hidden border border-amber-400/40">
+          <div id="wallHpBar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-200" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <div class="flex-1 min-w-[92px]">
+        <div class="flex justify-between text-[10px] sm:text-[11px] font-bold mb-0.5">
+          <span class="text-emerald-300">🚩 Fetih</span>
+          <span id="stepProgressText">1 / 3 • %0</span>
+        </div>
+        <div class="w-full h-2 bg-black/60 rounded-full overflow-hidden border border-emerald-400/40">
+          <div id="stepProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-300 transition-all duration-200" style="width: 33%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bölüm Seçimi ve Kamera Kontrolleri -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <select id="hudChapterSelect" class="bg-[#240e0e] text-[#ffe8a3] border border-amber-400/50 rounded-lg px-2 py-1 text-[11px] sm:text-xs font-semibold cursor-pointer"></select>
+      <button id="firstPersonBtn" type="button" class="px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold border border-amber-400/60 bg-[#5c1e1e] text-[#ffe8a3] hover:bg-[#752626] cursor-pointer whitespace-nowrap">
+        1. Şahıs: Kapalı
+      </button>
+      <button id="fpsPerfBtn" type="button" class="px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold border border-amber-400/60 bg-amber-800/85 text-amber-100 hover:bg-amber-700 cursor-pointer whitespace-nowrap">
+        Grafik: Yüksek
+      </button>
+      <button id="hudCinematicBtn" type="button" class="gold-btn px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-extrabold cursor-pointer whitespace-nowrap">
+        🎬 Sinematik
+      </button>
+    </div>
+  </header>
+
+  <!-- Ana Oyun Alanı -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 p-2.5 max-w-[1600px] w-full mx-auto">
+    <!-- 3D Sahne ve Harita Alanı -->
+    <section class="lg:col-span-8 ottoman-panel rounded-2xl overflow-hidden flex flex-col relative min-h-[420px] sm:min-h-[500px]">
+      <div class="px-3 py-2 bg-black/45 border-b border-amber-400/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 font-semibold text-amber-200">
+          <span>🧭</span>
+          <span id="activeLocationLabel">Tüm Ordu (6 Tümen • 264 Asker)</span>
+        </div>
+        <span class="text-[11px] text-amber-300/80">Sürükle: Döndür • Tekerlek: Yakınlaş • Tıkla: Birlik Gönder</span>
+      </div>
+
+      <div class="relative flex-1 w-full h-full">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- 1. Şahıs Nişangahı -->
+        <div id="fpReticle" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div class="w-7 h-7 rounded-full border-2 border-amber-300/85 flex items-center justify-center shadow">
+            <div class="w-1.5 h-1.5 rounded-full bg-red-500"></div>
+          </div>
+        </div>
+
+        <!-- Bildirim Kutusu -->
+        <div id="statusToast" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-xl bg-[#2a0c0c]/95 border border-amber-300/80 text-[#ffe89e] text-xs sm:text-sm font-bold shadow-xl text-center max-w-[90%]"></div>
+
+        <!-- Sinematik Altyazı Overlay -->
+        <div id="cinematicOverlay" class="hidden absolute inset-0 z-20 flex flex-col justify-between p-4 bg-gradient-to-t from-black/80 via-transparent to-black/45">
+          <div class="flex items-center justify-between gap-2">
+            <span id="cineSceneCounter" class="px-3 py-1 rounded-full bg-black/70 border border-amber-400/50 text-xs font-bold text-amber-200">
+              Sahne 1 / 5
+            </span>
+            <button id="cineExitBtn" type="button" class="px-3 py-1.5 rounded-xl bg-black/75 hover:bg-black text-amber-200 border border-amber-400/50 text-xs font-bold cursor-pointer">
+              Sinematikten Çık ✕
+            </button>
+          </div>
+
+          <div id="cinematicCaptionBox" class="ottoman-panel rounded-2xl p-4 max-w-2xl mx-auto w-full">
+            <div id="cineSubtitleTag" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400 mb-1">
+              29 Mayıs 1453 • Sabaha Karşı
+            </div>
+            <h2 id="cineTitle" class="title-font text-lg sm:text-xl font-extrabold text-[#ffe699] mb-1.5">
+              Topkapı Önünde Son Hücum
+            </h2>
+            <p id="cineStoryText" class="text-xs sm:text-sm text-amber-100/95 leading-relaxed mb-3"></p>
+            <div class="flex justify-end">
+              <button id="cineNextBtn" type="button" class="gold-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer">
+                Sonraki Sahne →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Açılış Ekranı -->
+        <div id="titleScreen" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div class="ottoman-panel rounded-2xl max-w-lg w-full p-5 sm:p-6 text-center">
+            <div class="text-3xl mb-1">🕌⚔️</div>
+            <h2 class="title-font text-2xl sm:text-3xl font-extrabold text-[#ffe699] mb-1">
+              1453 İSTANBUL'UN FETHİ
+            </h2>
+            <p class="text-xs sm:text-sm text-amber-200/90 mb-4">
+              5. Sınıf Türkçe sorularını yanıtla, 6 Osmanlı tümenini yönet, surları aş ve İstanbul'u fethet!
+            </p>
+
+            <div class="text-left mb-4">
+              <label for="titleChapterSelect" class="block text-xs font-bold text-amber-300 mb-1">
+                Başlangıç Bölümü Seç:
+              </label>
+              <select id="titleChapterSelect" class="w-full bg-[#240e0e] text-[#ffe8a3] border border-amber-400/60 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold cursor-pointer"></select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button id="startGameBtn" type="button" class="gold-btn py-2.5 px-4 rounded-xl text-sm font-extrabold cursor-pointer">
+                ⚔️ Fethe Başla
+              </button>
+              <button id="titleCinematicBtn" type="button" class="crimson-btn py-2.5 px-4 rounded-xl text-sm font-extrabold cursor-pointer">
+                🎬 Fetih Sinematiği
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sağ Komuta Paneli -->
+    <aside class="lg:col-span-4 flex flex-col gap-2.5">
+      <!-- Aktif Görev ve Adım İlerletme -->
+      <div class="ottoman-panel rounded-2xl p-3.5">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">📜 Aktif Görev</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold">
+            5. Sınıf Türkçe
+          </span>
+        </div>
+        <p id="currentObjectiveText" class="text-xs sm:text-sm text-amber-100 leading-snug mb-3"></p>
+        <button id="executeStageBtn" type="button" class="gold-btn w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer">
+          🎯 <span id="executeStageBtnText">Görev Adımı 1 (1 Soru)</span>
+        </button>
+      </div>
+
+      <!-- Tümen Seçimi ve Bölge Hareketi -->
+      <div class="ottoman-panel rounded-2xl p-3.5">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">🛡️ Tümen & Bölge</span>
+          <select id="divisionSelect" class="bg-[#240e0e] text-[#ffe8a3] border border-amber-400/50 rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer">
+            <option value="all">Tüm Ordu (6 Tümen)</option>
+            <option value="0">1. Tümen: Yeniçeri Sol Cenah</option>
+            <option value="1">2. Tümen: Azaplar & Lağımcılar</option>
+            <option value="2">3. Tümen: Sipahi Süvarileri</option>
+            <option value="3">4. Tümen: Topçu Bataryası</option>
+            <option value="4">5. Tümen: Rumeli Kolordusu</option>
+            <option value="5">6. Tümen: Hünkâr Merkez Otağı</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" data-sector="otag" class="sector-btn crimson-btn px-2.5 py-2 rounded-xl text-xs font-bold text-left cursor-pointer">
+            ⛺ Hünkâr Otağı
+          </button>
+          <button type="button" data-sector="top_hatti" class="sector-btn crimson-btn px-2.5 py-2 rounded-xl text-xs font-bold text-left cursor-pointer">
+            💣 Şahi Top Hattı
+          </button>
+          <button type="button" data-sector="hendek" class="sector-btn crimson-btn px-2.5 py-2 rounded-xl text-xs font-bold text-left cursor-pointer">
+            ⛏️ Hendek & Siper
+          </button>
+          <button type="button" data-sector="topkapi" class="sector-btn crimson-btn px-2.5 py-2 rounded-xl text-xs font-bold text-left cursor-pointer">
+            🏰 Topkapı Surları
+          </button>
+        </div>
+      </div>
+
+      <!-- Taktik Emirler -->
+      <div class="ottoman-panel rounded-2xl p-3.5 flex-1 flex flex-col justify-between">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-2">
+            ⚡ Taktik Emirler (Soruyla Uygulanır)
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-cmd="saldir" class="tactic-btn crimson-btn px-2.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+              ⚔️ Saldır
+            </button>
+            <button type="button" data-cmd="ok_savasi" class="tactic-btn crimson-btn px-2.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+              🏹 Ok Savaşı
+            </button>
+            <button type="button" data-cmd="ates_ac" class="tactic-btn crimson-btn px-2.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+              💣 Top Atışı
+            </button>
+            <button type="button" data-cmd="koc_basi" class="tactic-btn crimson-btn px-2.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer">
+              🪵 Koç Başı
+            </button>
+            <button type="button" data-cmd="atesi_durdur" class="tactic-btn col-span-2 bg-stone-800 hover:bg-stone-700 text-amber-100 border border-amber-400/40 px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer">
+              🛑 Ateşi Durdur
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-amber-400/20 text-[11px] text-amber-200/80 flex justify-between">
+          <span>İpucu: Doğru cevaplar saldırı gücünü artırır.</span>
+          <span class="font-bold text-amber-300">1453</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 5. Sınıf Türkçe Soru Penceresi -->
+  <div id="questionModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+    <div class="bg-[#fdf6e4] text-[#231407] rounded-2xl max-w-xl w-full p-5 sm:p-6 border-2 border-[#b88b32] shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <span id="qTopicBadge" class="px-2.5 py-1 rounded-full bg-[#8b1e1e] text-[#ffe8a3] text-xs font-extrabold">
+          5. Sınıf Türkçe • Sözcükte Anlam
+        </span>
+        <span id="qPurposeTag" class="text-xs font-bold text-[#7c4a0c]">
+          Görev Sorusu
+        </span>
+      </div>
+
+      <h3 id="qText" class="text-sm sm:text-base font-extrabold leading-snug mb-3.5 text-[#1b0f05]"></h3>
+
+      <div id="qOptions" class="space-y-2"></div>
+
+      <div id="qFeedback" class="hidden mt-3.5 p-3 rounded-xl text-xs sm:text-sm font-semibold border"></div>
+
+      <div id="qActions" class="hidden mt-4 flex flex-wrap justify-end gap-2">
+        <button id="qRetryBtn" type="button" class="px-4 py-2 rounded-xl bg-amber-200 hover:bg-amber-300 text-[#231407] font-bold text-xs sm:text-sm cursor-pointer">
+          Tekrar Dene
+        </button>
+        <button id="qContinueBtn" type="button" class="gold-btn px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm cursor-pointer">
+          Hareketi Başlat
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bölüm Sonu / Zafer Penceresi -->
+  <div id="endModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
+    <div class="ottoman-panel rounded-2xl max-w-md w-full p-6 text-center">
+      <div id="endIcon" class="text-4xl mb-2">🏆</div>
+      <h2 id="endTitle" class="title-font text-2xl font-extrabold text-[#ffe699] mb-1.5">Bölüm Tamamlandı!</h2>
+      <p id="endDesc" class="text-xs sm:text-sm text-amber-100/90 mb-4"></p>
+
+      <div class="grid grid-cols-2 gap-2.5 mb-5 text-xs">
+        <div class="bg-black/45 border border-amber-400/30 rounded-xl p-2.5">
+          <div class="text-amber-300/80">Doğru Cevap</div>
+          <div id="statCorrect" class="text-lg font-extrabold text-emerald-300">0</div>
+        </div>
+        <div class="bg-black/45 border border-amber-400/30 rounded-xl p-2.5">
+          <div class="text-amber-300/80">Verilen Emir</div>
+          <div id="statMoves" class="text-lg font-extrabold text-amber-300">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <button id="nextChapterBtn" type="button" class="gold-btn flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer">
+          Sonraki Bölüm →
+        </button>
+        <button id="replayBtn" type="button" class="crimson-btn flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer">
+          ↺ Yeniden Oyna
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DIVISIONS = [
+        { id: 0, name: "1. Tümen: Yeniçeri Sol Cenah", offsetX: 2.2, offsetZ: -9.5 },
+        { id: 1, name: "2. Tümen: Azaplar & Lağımcılar", offsetX: 3.0, offsetZ: -4.2 },
+        { id: 2, name: "3. Tümen: Sipahi Süvarileri", offsetX: -1.5, offsetZ: -13.0 },
+        { id: 3, name: "4. Tümen: Topçu Bataryası", offsetX: 1.0, offsetZ: 4.2 },
+        { id: 4, name: "5. Tümen: Rumeli Kolordusu", offsetX: 2.4, offsetZ: 9.8 },
+        { id: 5, name: "6. Tümen: Hünkâr Merkez Otağı", offsetX: -2.0, offsetZ: 0.0 }
+      ];
+
+      const SECTORS = {
+        otag: { x: -13.5, z: 0.0, name: "Hünkâr Merkez Otağı" },
+        top_hatti: { x: 4.5, z: -6.5, name: "Şahi Top Batarya Hattı" },
+        hendek: { x: 11.5, z: 3.0, name: "Hendek Önü Siper Hattı" },
+        topkapi: { x: 16.2, z: 0.0, name: "Topkapı Surları & Kapısı" }
+      };
+
+      const CHAPTERS = [
+        {
+          name: "Bölüm 1: Hazırlık ve Top Hattı",
+          wallHp: 100,
+          wallColor: 0x8d7b68,
+          steps: [
+            { text: "Orduyu Şahi Top Hattı'na konuşlandır ve ilk top atışını yap.", sector: "top_hatti" },
+            { text: "Hendek hattına ilerleyip sur savunmasını ok yağmuruyla zayıflat.", sector: "hendek" },
+            { text: "Topkapı surlarına yönelerek kapı önü taarruzunu başlat.", sector: "topkapi" }
+          ]
+        },
+        {
+          name: "Bölüm 2: Gedik ve Kapı Taarruzu",
+          wallHp: 110,
+          wallColor: 0x7e6d5b,
+          steps: [
+            { text: "Topçu bataryalarıyla sur duvarında gedik açmak için ateş emri ver.", sector: "top_hatti" },
+            { text: "Koç başını sur kapısına sür ve kapı kanatlarını kır.", sector: "topkapi" },
+            { text: "Tüm tümenlerle kırılan kapıdan içeri genel saldırı başlat.", sector: "topkapi" }
+          ]
+        },
+        {
+          name: "Bölüm 3: Surlarda Sancak ve Zafer",
+          wallHp: 120,
+          wallColor: 0x736252,
+          steps: [
+            { text: "Son savunma hattını ok ve top ateşiyle dağıt.", sector: "hendek" },
+            { text: "Topkapı burçlarına hücum ederek sur hakimiyetini kur.", sector: "topkapi" },
+            { text: "Sancağı burçlara dik ve 1453 Fetih Sinematiğini başlat.", sector: "topkapi" }
+          ]
+        }
+      ];
+
+      const TURKISH_QUESTIONS = [
+        {
+          topic: "Sözcükte Anlam",
+          question: "Aşağıdaki cümlelerin hangisinde 'kırmak' sözcüğü gerçek anlamıyla kullanılmıştır?",
+          options: [
+            "Arkadaşının kalbini söylediği sert sözlerle kırdı.",
+            "Şiddetli rüzgâr bahçedeki yaşlı ağacın dalını kırdı.",
+            "Bugün verilen sözü tutmayarak hepimizi kırdı.",
+            "Uzun yolculuk sonunda rekoru kırdı."
+          ],
+          answer: 1,
+          explanation: "'Dalını kırmak' somut bir nesnenin bütünlüğünün bozulmasıdır; gerçek anlamdır."
+        },
+        {
+          topic: "Yazım Kuralları",
+          question: "Hangi cümlede 'de / da' bağlacının yazımı doğrudur?",
+          options: [
+            "Surlardaki nöbetçilerde yorulmuştu.",
+            "Sen de bizimle Topkapı hattına gel.",
+            "Kale kapısındada güçlü muhafızlar vardı.",
+            "Hünkâr otağında toplantı erken bittide."
+          ],
+          answer: 1,
+          explanation: "Cümleden çıkarıldığında anlam bozulmayan 'de' ayrı yazılır: 'Sen bizimle gel.'"
+        },
+        {
+          topic: "Noktalama İşaretleri",
+          question: "Aşağıdaki cümlelerin hangisinin sonuna ünlem işareti (!) getirilmelidir?",
+          options: [
+            "Ordumuz sabah erkenden yola çıktı",
+            "Ey şanlı askerler, ileri",
+            "Surlar ne kadar yüksekmiş",
+            "Bugün hava açık ve rüzgârsızdı"
+          ],
+          answer: 1,
+          explanation: "Seslenme, buyruk ve heyecan bildiren 'Ey şanlı askerler, ileri!' cümlesinin sonuna ünlem gelir."
+        },
+        {
+          topic: "Cümlede Anlam",
+          question: "'Surlar güçlendirildi çünkü düşman hücumu bekleniyordu.' cümlesinde hangi anlam ilişkisi vardır?",
+          options: [
+            "Amaç - Sonuç",
+            "Neden - Sonuç",
+            "Koşul - Sonuç",
+            "Karşılaştırma"
+          ],
+          answer: 1,
+          explanation: "Düşman hücumunun beklenmesı (neden), surların güçlendirilmesinin (sonuç) gerekçesidir."
+        },
+        {
+          topic: "Söz Sanatları",
+          question: "'Rüzgâr, surların taşlarıyla fısıltılı bir türkü söylüyordu.' cümlesinde hangi söz sanatı vardır?",
+          options: [
+            "Kişileştirme",
+            "Abartma",
+            "Konuşturma",
+            "Tezat (Karşıtlık)"
+          ],
+          answer: 0,
+          explanation: "Rüzgâra türkü söyleme özelliği verilerek kişileştirme yapılmıştır."
+        },
+        {
+          topic: "Eş ve Zıt Anlamlılar",
+          question: "Aşağıdaki sözcük çiftlerinden hangisi zıt anlamlıdır?",
+          options: [
+            "Zafer - Yenilgi",
+            "Savaş - Cenk",
+            "Asker - Nefer",
+            "Kale - Hisar"
+          ],
+          answer: 0,
+          explanation: "'Zafer' ile 'yenilgi' birbirinin karşıtı (zıt anlamlısı) olan sözcüklerdir."
+        }
+      ];
+
+      const CINEMATIC_SCENES = [
+        {
+          tag: "29 Mayıs 1453 • Gün Doğumu",
+          title: "Surlarda yükselen Sancak ve Ulubatlı Hasan",
+          text: "Topkapı surlarında gedik açıldıktan sonra Ulubatlı Hasan ve yoldaşları burçlara tırmanarak Osmanlı sancağını surlara diker.",
+          camPos: [11.5, 11.2, -13.5],
+          lookAt: [21.5, 7.6, 0]
+        },
+        {
+          tag: "Genel Hücum",
+          title: "Tümenlerin Surlardan İçeri Yürüyüşü",
+          text: "Yeniçeriler, azaplar, sipahiler ve topçu bataryaları tek bir emirle surların ardındaki şehre doğru ilerler.",
+          camPos: [2.0, 14.5, -22.0],
+          lookAt: [23.0, 3.5, 0]
+        },
+        {
+          tag: "Haliç ve Kıyılar",
+          title: "Kıyılarda Dalgalanan Yelkenler",
+          text: "Haliç sularında Osmanlı donanması ve kıyılardaki birlikler fethin tamamlanışını selamlar.",
+          camPos: [6.0, 12.0, -48.0],
+          lookAt: [12.0, 2.0, -15.0]
+        },
+        {
+          tag: "Tarihi Dönüm Noktası",
+          title: "İki Kıtanın Birleştiği Şehir",
+          text: "Bir çağ kapanıp yeni bir çağ açılır; İstanbul artık ilim, sanat ve medeniyetin ortak buluşma noktasıdır.",
+          camPos: [30.0, 15.0, -24.0],
+          lookAt: [46.0, 5.0, -5.0]
+        },
+        {
+          tag: "Ebedi Miras",
+          title: "1453 İstanbul'un Fethi Kutlu Olsun",
+          text: "Surların zirvesinde sancağımız ve kahramanımız görünür kalırken fetih destanı tarihteki yerini alır.",
+          camPos: [13.0, 10.5, -10.5],
+          lookAt: [21.6, 8.2, 0]
+        }
+      ];
+
+      const els = {
+        titleScreen: document.getElementById("titleScreen"),
+        titleChapterSelect: document.getElementById("titleChapterSelect"),
+        hudChapterSelect: document.getElementById("hudChapterSelect"),
+        divisionSelect: document.getElementById("divisionSelect"),
+        startGameBtn: document.getElementById("startGameBtn"),
+        titleCinematicBtn: document.getElementById("titleCinematicBtn"),
+        hudCinematicBtn: document.getElementById("hudCinematicBtn"),
+        executeStageBtn: document.getElementById("executeStageBtn"),
+
+        phaseBadge: document.getElementById("phaseBadge"),
+        armyCountText: document.getElementById("armyCountText"),
+        friendlyBar: document.getElementById("friendlyBar"),
+        enemyBar: document.getElementById("enemyBar"),
+        wallHpText: document.getElementById("wallHpText"),
+        wallHpBar: document.getElementById("wallHpBar"),
+        stepProgressText: document.getElementById("stepProgressText"),
+        stepProgressBar: document.getElementById("stepProgressBar"),
+        fpsCounter: document.getElementById("fpsCounter"),
+        firstPersonBtn: document.getElementById("firstPersonBtn"),
+        fpsPerfBtn: document.getElementById("fpsPerfBtn"),
+        fpReticle: document.getElementById("fpReticle"),
+
+        canvas: document.getElementById("gameCanvas"),
+        activeLocationLabel: document.getElementById("activeLocationLabel"),
+        statusToast: document.getElementById("statusToast"),
+        currentObjectiveText: document.getElementById("currentObjectiveText"),
+        executeStageBtnText: document.getElementById("executeStageBtnText"),
+
+        cinematicOverlay: document.getElementById("cinematicOverlay"),
+        cinematicCaptionBox: document.getElementById("cinematicCaptionBox"),
+        cineSceneCounter: document.getElementById("cineSceneCounter"),
+        cineSubtitleTag: document.getElementById("cineSubtitleTag"),
+        cineTitle: document.getElementById("cineTitle"),
+        cineStoryText: document.getElementById("cineStoryText"),
+        cineNextBtn: document.getElementById("cineNextBtn"),
+        cineExitBtn: document.getElementById("cineExitBtn"),
+
+        questionModal: document.getElementById("questionModal"),
+        qTopicBadge: document.getElementById("qTopicBadge"),
+        qPurposeTag: document.getElementById("qPurposeTag"),
+        qText: document.getElementById("qText"),
+        qOptions: document.getElementById("qOptions"),
+        qFeedback: document.getElementById("qFeedback"),
+        qActions: document.getElementById("qActions"),
+        qRetryBtn: document.getElementById("qRetryBtn"),
+        qContinueBtn: document.getElementById("qContinueBtn"),
+
+        endModal: document.getElementById("endModal"),
+        endIcon: document.getElementById("endIcon"),
+        endTitle: document.getElementById("endTitle"),
+        endDesc: document.getElementById("endDesc"),
+        statCorrect: document.getElementById("statCorrect"),
+        statMoves: document.getElementById("statMoves"),
+        nextChapterBtn: document.getElementById("nextChapterBtn"),
+        replayBtn: document.getElementById("replayBtn")
+      };
+
+      const state = {
+        mode: "title", // "title" | "command" | "cinematic" | "ended"
+        chapterIndex: 0,
+        stepIndex: 0,
+        selectedDivision: "all",
+        firstPersonView: false,
+        fpsPerfMode: false,
+
+        wallProgress: 100,
+        wallMaxHp: 100,
+        activeSectorId: "otag",
+        activeLocationLabel: "Hünkâr Merkez Otağı",
+
+        fireEnabled: true,
+        arrowWarActive: false,
+        ramDeployed: false,
+        gateBroken: false,
+        assaultActive: false,
+        assaultTimer: 0,
+        ramTargetX: 19.2,
+        ramTargetZ: 0,
+
+        friendlyAlive: 264,
+        enemyAlive: 252,
+        conquestProgress: 0,
+
+        correctCount: 0,
+        movesCount: 0,
+        pendingAction: null,
+        currentQuestion: null,
+        questionCursor: 0,
+        lastQuestionCorrect: false,
+
+        cineSceneIndex: 0,
+        cineSceneTimer: 0,
+        cineSceneDuration: 6.2,
+
+        elapsedTime: 0,
+        lastTime: 0,
+        fpsAccumTime: 0,
+        fpsFrames: 0,
+        ambientFireTimer: 0,
+        toastTimeout: null,
+
+        camYaw: 0,
+        camPitch: 0.74,
+        camDistance: 46,
+        camPanX: 1,
+        camPanZ: 0,
+        fpYaw: 0,
+        fpPitch: -0.04
+      };
+
+      let scene, camera, renderer, dirLight, groundPlane;
+      let wallGroup, wallMainMesh, gateArchMesh, batteringRamGroup;
+      let ulubatliGroup, ulubatliFlagMesh;
+      let waypointBeacon, waypointRing, goldSparklesPoints = null;
+      const cannonGroups = [];
+      const cannonBallProjectiles = [];
+      const soldierAgents = [];
+      const enemyAgents = [];
+      const torchLights = [];
+      const smokeParticles = [];
+      const combatTracers = [];
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function showStatusToast(msg) {
+        if (!els.statusToast) return;
+        els.statusToast.textContent = msg;
+        els.statusToast.classList.remove("hidden");
+        if (state.toastTimeout) clearTimeout(state.toastTimeout);
+        state.toastTimeout = setTimeout(() => {
+          els.statusToast.classList.add("hidden");
+        }, 2800);
+      }
+
+      function createProceduralTexture(type) {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext("2d");
+
+        if (type === "ground") {
+          ctx.fillStyle = "#485e2c";
+          ctx.fillRect(0, 0, 256, 256);
+          for (let i = 0; i < 650; i++) {
+            const x = (i * 37) % 256;
+            const y = (i * 73) % 256;
+            ctx.fillStyle = i % 2 === 0 ? "rgba(95, 122, 52, 0.35)" : "rgba(42, 58, 24, 0.35)";
+            ctx.fillRect(x, y, 4, 4);
+          }
+        } else if (type === "stone") {
+          ctx.fillStyle = "#867969";
+          ctx.fillRect(0, 0, 256, 256);
+          const bRows = 8;
+          const bCols = 4;
+          const bh = 256 / bRows;
+          const bw = 256 / bCols;
+          for (let r = 0; r < bRows; r++) {
+            const offset = (r % 2) * (bw / 2);
+            for (let col = -1; col <= bCols; col++) {
+              const bx = col * bw + offset;
+              const by = r * bh;
+              const tone = 115 + ((r * 19 + col * 11) % 30);
+              ctx.fillStyle = `rgb(${tone + 12}, ${tone + 4}, ${tone - 8})`;
+              ctx.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
+            }
+          }
+          ctx.fillStyle = "rgba(138, 52, 42, 0.55)";
+          ctx.fillRect(0, 96, 256, 14);
+          ctx.fillRect(0, 192, 256, 14);
+        } else if (type === "water") {
+          ctx.fillStyle = "#1a4d6e";
+          ctx.fillRect(0, 0, 256, 256);
+          ctx.strokeStyle = "rgba(135, 206, 250, 0.28)";
+          ctx.lineWidth = 2;
+          for (let y = 8; y < 256; y += 16) {
+            ctx.beginPath();
+            for (let x = 0; x <= 256; x += 16) {
+              const wy = y + Math.sin((x / 256) * Math.PI * 4) * 3;
+              if (x === 0) ctx.moveTo(x, wy);
+              else ctx.lineTo(x, wy);
+            }
+            ctx.stroke();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        if (type === "ground") tex.repeat.set(16, 12);
+        if (type === "stone") tex.repeat.set(6, 2);
+        if (type === "water") tex.repeat.set(6, 3);
+        return tex;
+      }
+
+      function populateChapterSelects() {
+        els.titleChapterSelect.innerHTML = "";
+        els.hudChapterSelect.innerHTML = "";
+        CHAPTERS.forEach((ch, idx) => {
+          const o1 = document.createElement("option");
+          o1.value = String(idx);
+          o1.textContent = ch.name;
+          els.titleChapterSelect.appendChild(o1);
+
+          const o2 = document.createElement("option");
+          o2.value = String(idx);
+          o2.textContent = ch.name;
+          els.hudChapterSelect.appendChild(o2);
+        });
+        els.titleChapterSelect.value = String(state.chapterIndex);
+        els.hudChapterSelect.value = String(state.chapterIndex);
+      }
+
+      function initThreeScene() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x2d2233);
+        scene.fog = new THREE.FogExp2(0x3a2b3d, 0.0046);
+
+        camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.4, 300);
+
+        renderer = new THREE.WebGLRenderer({
+          canvas: els.canvas,
+          antialias: !state.fpsPerfMode,
+          powerPreference: "high-performance"
+        });
+        renderer.shadowMap.enabled = !state.fpsPerfMode;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+
+        const skyDome = new THREE.Mesh(
+          new THREE.SphereGeometry(160, 24, 16),
+          new THREE.MeshBasicMaterial({ color: 0x4b3246, side: THREE.BackSide })
+        );
+        scene.add(skyDome);
+
+        const sunMesh = new THREE.Mesh(
+          new THREE.CircleGeometry(13, 24),
+          new THREE.MeshBasicMaterial({ color: 0xffc86b, fog: false })
+        );
+        sunMesh.position.set(82, 28, -56);
+        sunMesh.lookAt(0, 0, 0);
+        scene.add(sunMesh);
+
+        const hemiLight = new THREE.HemisphereLight(0xffdfb0, 0x2f3c20, 0.95);
+        hemiLight.position.set(0, 60, 0);
+        scene.add(hemiLight);
+
+        dirLight = new THREE.DirectionalLight(0xffdfa3, 1.35);
+        dirLight.position.set(35, 48, -28);
+        dirLight.castShadow = !state.fpsPerfMode;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        const groundTex = createProceduralTexture("ground");
+        groundPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(220, 140),
+          new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.9, metalness: 0.04 })
+        );
+        groundPlane.rotation.x = -Math.PI / 2;
+        groundPlane.position.set(14, 0, 0);
+        groundPlane.receiveShadow = !state.fpsPerfMode;
+        scene.add(groundPlane);
+
+        const waterTex = createProceduralTexture("water");
+        const waterMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(220, 36),
+          new THREE.MeshStandardMaterial({
+            map: waterTex,
+            color: 0x2874a6,
+            roughness: 0.25,
+            metalness: 0.55
+          })
+        );
+        waterMesh.rotation.x = -Math.PI / 2;
+        waterMesh.position.set(14, 0.05, -41);
+        scene.add(waterMesh);
+
+        const shoreMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(220, 0.4, 2.2),
+          new THREE.MeshStandardMaterial({ color: 0x7c6f5e, roughness: 0.85 })
+        );
+        shoreMesh.position.set(14, 0.15, -23.5);
+        scene.add(shoreMesh);
+
+        const pathMat = new THREE.MeshStandardMaterial({ color: 0x6f5838, roughness: 0.95 });
+        const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(52, 7.5), pathMat);
+        mainRoad.rotation.x = -Math.PI / 2;
+        mainRoad.position.set(-2, 0.03, 0);
+        scene.add(mainRoad);
+
+        const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 40), pathMat);
+        crossRoad.rotation.x = -Math.PI / 2;
+        crossRoad.position.set(6, 0.03, 0);
+        scene.add(crossRoad);
+
+        buildOttomanCampAndProps();
+        buildTheodosianWalls();
+        buildInnerCityAndHagiaSophia();
+        buildBatteringRam3D();
+        buildUlubatliHasan3D();
+        buildGoldSparkles3D();
+        buildWaypointMarkers();
+        buildArmyAndCannons();
+        buildEnemyArmy(252);
+        buildPools();
+
+        handleResize();
+      }
+
+      function buildWaypointMarkers() {
+        waypointBeacon = new THREE.Group();
+        waypointRing = new THREE.Mesh(
+          new THREE.RingGeometry(1.1, 1.55, 28),
+          new THREE.MeshBasicMaterial({ color: 0xffe066, side: THREE.DoubleSide })
+        );
+        waypointRing.rotation.x = -Math.PI / 2;
+        waypointRing.position.y = 0.08;
+        waypointBeacon.add(waypointRing);
+
+        const post = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf5c84c, metalness: 0.65 })
+        );
+        post.position.y = 1.1;
+        waypointBeacon.add(post);
+
+        const pennant = new THREE.Mesh(
+          new THREE.ConeGeometry(0.32, 0.9, 4),
+          new THREE.MeshBasicMaterial({ color: 0xdc2626 })
+        );
+        pennant.rotation.z = -Math.PI / 2;
+        pennant.position.set(0.45, 2.0, 0);
+        waypointBeacon.add(pennant);
+
+        waypointBeacon.position.set(-12, 0, 0);
+        scene.add(waypointBeacon);
+      }
+
+      function buildOttomanCampAndProps() {
+        const tentGroup = new THREE.Group();
+        const tentConfigs = [
+          { x: -24.5, z: 0, r: 2.8, h: 3.4, color: 0x8b1e1e, trim: 0xf3cf6b },
+          { x: -23.5, z: -8.5, r: 1.8, h: 2.3, color: 0x1e4d3b, trim: 0xe2b342 },
+          { x: -23.5, z: 8.5, r: 1.8, h: 2.3, color: 0x26466d, trim: 0xe2b342 }
+        ];
+
+        tentConfigs.forEach((tc) => {
+          const base = new THREE.Mesh(
+            new THREE.CylinderGeometry(tc.r, tc.r * 1.06, tc.h * 0.55, 14),
+            new THREE.MeshStandardMaterial({ color: 0xf5ecd6, roughness: 0.8 })
+          );
+          base.position.set(tc.x, tc.h * 0.275, tc.z);
+          base.castShadow = !state.fpsPerfMode;
+          tentGroup.add(base);
+
+          const roof = new THREE.Mesh(
+            new THREE.ConeGeometry(tc.r * 1.08, tc.h * 0.65, 14),
+            new THREE.MeshStandardMaterial({ color: tc.color, roughness: 0.7 })
+          );
+          roof.position.set(tc.x, tc.h * 0.85, tc.z);
+          roof.castShadow = !state.fpsPerfMode;
+          tentGroup.add(roof);
+
+          const finial = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 8, 8),
+            new THREE.MeshStandardMaterial({ color: tc.trim, metalness: 0.65, roughness: 0.3 })
+          );
+          finial.position.set(tc.x, tc.h * 1.2, tc.z);
+          tentGroup.add(finial);
+        });
+
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1e, roughness: 0.88 });
+        const mantletPositions = [
+          [9.5, -13], [9.5, -4.5], [9.5, 4.5], [9.5, 13],
+          [12.8, -9], [12.8, 9]
+        ];
+        mantletPositions.forEach(([mx, mz]) => {
+          const shieldWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.75, 2.8), woodMat);
+          shieldWall.position.set(mx, 0.88, mz);
+          shieldWall.rotation.y = 0.12;
+          tentGroup.add(shieldWall);
+        });
+
+        const torchCoords = [
+          [-20.5, -2.6], [-20.5, 2.6], [4.5, -8.5], [4.5, 8.5]
+        ];
+        torchCoords.forEach(([tx, tz]) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.1, 6), woodMat);
+          post.position.set(tx, 1.05, tz);
+          tentGroup.add(post);
+
+          const flame = new THREE.Mesh(
+            new THREE.SphereGeometry(0.22, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xff9e2c })
+          );
+          flame.position.set(tx, 2.2, tz);
+          tentGroup.add(flame);
+          torchLights.push({ mesh: flame, baseY: 2.2, phase: Math.random() * 6 });
+        });
+
+        scene.add(tentGroup);
+      }
+
+      function buildTheodosianWalls() {
+        wallGroup = new THREE.Group();
+        scene.add(wallGroup);
+
+        const stoneTex = createProceduralTexture("stone");
+        const wallMat = new THREE.MeshStandardMaterial({
+          map: stoneTex,
+          color: CHAPTERS[state.chapterIndex].wallColor,
+          roughness: 0.82
+        });
+
+        const moatMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(2.2, 0.12, 46),
+          new THREE.MeshStandardMaterial({ color: 0x2c3626, roughness: 0.95 })
+        );
+        moatMesh.position.set(17.5, 0.04, 0);
+        wallGroup.add(moatMesh);
+
+        wallMainMesh = new THREE.Mesh(new THREE.BoxGeometry(2.6, 7.2, 45), wallMat);
+        wallMainMesh.position.set(21.4, 3.6, 0);
+        wallMainMesh.castShadow = !state.fpsPerfMode;
+        wallGroup.add(wallMainMesh);
+
+        const outerWall = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.8, 45), wallMat);
+        outerWall.position.set(19.6, 1.9, 0);
+        wallGroup.add(outerWall);
+
+        gateArchMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(4.4, 4.2, 4.2),
+          new THREE.MeshStandardMaterial({ color: 0x3b2313, roughness: 0.85 })
+        );
+        gateArchMesh.position.set(22.6, 2.1, 0);
+        wallGroup.add(gateArchMesh);
+
+        const gateDoorLeft = new THREE.Mesh(
+          new THREE.BoxGeometry(0.65, 3.3, 1.55),
+          new THREE.MeshStandardMaterial({ color: 0x4a2511, roughness: 0.82 })
+        );
+        gateDoorLeft.position.set(20.9, 1.65, -0.82);
+        gateDoorLeft.name = "gateDoorLeft";
+        wallGroup.add(gateDoorLeft);
+
+        const gateDoorRight = new THREE.Mesh(
+          new THREE.BoxGeometry(0.65, 3.3, 1.55),
+          new THREE.MeshStandardMaterial({ color: 0x4a2511, roughness: 0.82 })
+        );
+        gateDoorRight.position.set(20.9, 1.65, 0.82);
+        gateDoorRight.name = "gateDoorRight";
+        wallGroup.add(gateDoorRight);
+
+        const towerZPositions = [-20, -10, 0, 10, 20];
+        towerZPositions.forEach((tz, idx) => {
+          const isGateTower = idx === 2;
+          const th = isGateTower ? 11.4 : 9.2 + (idx % 2) * 1.1;
+          const tw = isGateTower ? 6.6 : 5.4;
+
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), wallMat);
+          tower.position.set(23.0, th / 2, tz);
+          tower.castShadow = !state.fpsPerfMode;
+          wallGroup.add(tower);
+
+          const cap = new THREE.Mesh(
+            new THREE.ConeGeometry(tw * 0.64, 2.8, 4),
+            new THREE.MeshStandardMaterial({
+              color: isGateTower ? 0x8b1e1e : 0x5c3621,
+              roughness: 0.72
+            })
+          );
+          cap.position.set(23.0, th + 1.4, tz);
+          cap.rotation.y = Math.PI / 4;
+          wallGroup.add(cap);
+
+          const brazier = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffaa33 })
+          );
+          brazier.position.set(20.1, th - 0.6, tz);
+          wallGroup.add(brazier);
+          torchLights.push({ mesh: brazier, baseY: th - 0.6, phase: idx * 1.3 });
+        });
+
+        const heroPlatform = new THREE.Mesh(
+          new THREE.BoxGeometry(3.2, 0.7, 3.8),
+          new THREE.MeshStandardMaterial({ color: 0x9c886e, roughness: 0.78 })
+        );
+        heroPlatform.position.set(21.4, 7.5, 0);
+        wallGroup.add(heroPlatform);
+
+        const trimGold = new THREE.MeshStandardMaterial({ color: 0xf5c84c, metalness: 0.7, roughness: 0.28 });
+        const trimEdge = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.14, 3.92), trimGold);
+        trimEdge.position.set(21.4, 7.82, 0);
+        wallGroup.add(trimEdge);
+      }
+
+      function buildInnerCityAndHagiaSophia() {
+        const hagiaSophiaGroup = new THREE.Group();
+        hagiaSophiaGroup.position.set(48, 0, -5);
+
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xb8a68e, roughness: 0.82 });
+        const domeMat = new THREE.MeshStandardMaterial({ color: 0xc26d4a, roughness: 0.65, metalness: 0.15 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5c84c, metalness: 0.65, roughness: 0.3 });
+
+        const nave = new THREE.Mesh(new THREE.BoxGeometry(14, 7.5, 11), stoneMat);
+        nave.position.set(0, 3.75, 0);
+        hagiaSophiaGroup.add(nave);
+
+        const mainDome = new THREE.Mesh(new THREE.SphereGeometry(4.6, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+        mainDome.position.set(0, 7.5, 0);
+        hagiaSophiaGroup.add(mainDome);
+
+        const halfDome1 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+        halfDome1.position.set(-4.2, 6.8, 0);
+        hagiaSophiaGroup.add(halfDome1);
+
+        const halfDome2 = new THREE.Mesh(new THREE.SphereGeometry(2.6, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+        halfDome2.position.set(4.2, 6.8, 0);
+        hagiaSophiaGroup.add(halfDome2);
+
+        const minaretCoords = [[-6.5, -5.8], [6.5, -5.8], [-6.5, 5.8], [6.5, 5.8]];
+        minaretCoords.forEach(([mx, mz]) => {
+          const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 14, 10), stoneMat);
+          tower.position.set(mx, 7, mz);
+          hagiaSophiaGroup.add(tower);
+
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.2, 10), goldMat);
+          tip.position.set(mx, 15.1, mz);
+          hagiaSophiaGroup.add(tip);
+        });
+
+        for (let i = 0; i < 12; i++) {
+          const bx = 31 + (i % 4) * 4.5;
+          const bz = -16 + Math.floor(i / 4) * 11;
+          const bh = 2.8 + (i % 3) * 1.4;
+          const bMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(3.2, bh, 3.2),
+            new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x8f7e69 : 0x756654, roughness: 0.85 })
+          );
+          bMesh.position.set(bx, bh / 2, bz);
+          scene.add(bMesh);
+        }
+
+        const envGroup = new THREE.Group();
+        const hillMat = new THREE.MeshStandardMaterial({ color: 0x364d26, roughness: 0.94 });
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x695e52, roughness: 0.9 });
+        const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4d3119, roughness: 0.9 });
+        const treeCrownMat = new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.82 });
+
+        const hillCoords = [
+          [-44, 0, -34, 14, 10],
+          [-26, 0, -38, 12, 8.5],
+          [8, 0, -37, 13, 9],
+          [-42, 0, 28, 15, 9.5],
+          [-18, 0, 31, 13, 8],
+          [12, 0, 30, 14, 9]
+        ];
+        hillCoords.forEach(([hx, hy, hz, hr, hh]) => {
+          const hill = new THREE.Mesh(new THREE.ConeGeometry(hr, hh, 10), hillMat);
+          hill.position.set(hx, hy + hh * 0.45, hz);
+          envGroup.add(hill);
+
+          const crag = new THREE.Mesh(new THREE.DodecahedronGeometry(hr * 0.28, 0), rockMat);
+          crag.position.set(hx + hr * 0.25, hy + hh * 0.25, hz + hr * 0.2);
+          envGroup.add(crag);
+        });
+
+        const treeCoords = [
+          [-29, -15], [-27, -12], [-28, 11], [-26, 15],
+          [-10, -20], [-2, -21], [14, -20], [-11, 20], [3, 21]
+        ];
+        treeCoords.forEach(([tx, tz], idx) => {
+          const tGroup = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 1.5, 6), treeTrunkMat);
+          trunk.position.y = 0.75;
+          tGroup.add(trunk);
+
+          const crown = new THREE.Mesh(
+            new THREE.ConeGeometry(1.15 + (idx % 3) * 0.2, 2.7 + (idx % 2) * 0.6, 7),
+            treeCrownMat
+          );
+          crown.position.y = 2.5;
+          tGroup.add(crown);
+
+          tGroup.position.set(tx, 0, tz);
+          envGroup.add(tGroup);
+        });
+
+        for (let s = 0; s < 3; s++) {
+          const ship = new THREE.Group();
+          const hull = new THREE.Mesh(
+            new THREE.BoxGeometry(5.2, 1.1, 1.5),
+            new THREE.MeshStandardMaterial({ color: 0x4b2e16, roughness: 0.85 })
+          );
+          hull.position.y = 0.35;
+          ship.add(hull);
+
+          const mast = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6),
+            new THREE.MeshStandardMaterial({ color: 0x3a2310, roughness: 0.9 })
+          );
+          mast.position.y = 2.2;
+          ship.add(mast);
+
+          const sail = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 2.4, 2.2),
+            new THREE.MeshStandardMaterial({ color: 0xf4ead2, roughness: 0.78 })
+          );
+          sail.position.set(0.08, 2.4, 0);
+          ship.add(sail);
+
+          ship.position.set(-14 + s * 13, 0.1, -36 - (s % 2) * 4);
+          ship.rotation.y = Math.sin(s) * 0.25;
+          envGroup.add(ship);
+        }
+
+        scene.add(envGroup);
+        scene.add(hagiaSophiaGroup);
+      }
+
+      function buildBatteringRam3D() {
+        batteringRamGroup = new THREE.Group();
+        const timberMat = new THREE.MeshStandardMaterial({ color: 0x5c3718, roughness: 0.85 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x7c1d1d, roughness: 0.72 });
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.75, roughness: 0.3 });
+
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.8, 1.9), timberMat);
+        frame.position.set(0, 1.25, 0);
+        batteringRamGroup.add(frame);
+
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.32, 2.15), roofMat);
+        canopy.position.set(0, 2.25, 0);
+        batteringRamGroup.add(canopy);
+
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 4.4, 10), timberMat);
+        log.rotation.z = Math.PI / 2;
+        log.position.set(0.5, 1.25, 0);
+        batteringRamGroup.add(log);
+
+        const ramHead = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.75, 8), ironMat);
+        ramHead.rotation.z = -Math.PI / 2;
+        ramHead.position.set(2.85, 1.25, 0);
+        batteringRamGroup.add(ramHead);
+
+        const wheelCoords = [[-1.1, 0.38, -1.05], [1.1, 0.38, -1.05], [-1.1, 0.38, 1.05], [1.1, 0.38, 1.05]];
+        wheelCoords.forEach(([wx, wy, wz]) => {
+          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.18, 10), timberMat);
+          wheel.rotation.x = Math.PI / 2;
+          wheel.position.set(wx, wy, wz);
+          batteringRamGroup.add(wheel);
+        });
+
+        batteringRamGroup.position.set(-10, 0, 0);
+        batteringRamGroup.visible = false;
+        scene.add(batteringRamGroup);
+      }
+
+      function buildUlubatliHasan3D() {
+        ulubatliGroup = new THREE.Group();
+        const uBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.36, 1.15, 10),
+          new THREE.MeshStandardMaterial({ color: 0x8b1e1e, roughness: 0.72 })
+        );
+        uBody.position.y = 0.75;
+        ulubatliGroup.add(uBody);
+
+        const uHead = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0xe3b389, roughness: 0.65 })
+        );
+        uHead.position.y = 1.55;
+        ulubatliGroup.add(uHead);
+
+        const uBork = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.2, 0.26, 0.45, 10),
+          new THREE.MeshStandardMaterial({ color: 0xf7f2e4, roughness: 0.75 })
+        );
+        uBork.position.y = 1.88;
+        ulubatliGroup.add(uBork);
+
+        const flagPole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.055, 0.065, 4.6, 8),
+          new THREE.MeshStandardMaterial({ color: 0xd4a024, metalness: 0.65, roughness: 0.3 })
+        );
+        flagPole.position.set(0.35, 2.3, 0);
+        ulubatliGroup.add(flagPole);
+
+        ulubatliFlagMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(2.1, 1.3, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55, side: THREE.DoubleSide })
+        );
+        ulubatliFlagMesh.position.set(1.42, 3.85, 0);
+        ulubatliGroup.add(ulubatliFlagMesh);
+
+        const crescent = new THREE.Mesh(
+          new THREE.TorusGeometry(0.24, 0.05, 8, 16, Math.PI * 1.45),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        crescent.position.set(1.42, 3.85, 0.045);
+        ulubatliGroup.add(crescent);
+
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.1, 0),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        star.position.set(1.68, 3.85, 0.045);
+        ulubatliGroup.add(star);
+
+        const heroAura = new THREE.Mesh(
+          new THREE.RingGeometry(0.65, 0.92, 24),
+          new THREE.MeshBasicMaterial({ color: 0xffd54f, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        heroAura.rotation.x = -Math.PI / 2;
+        heroAura.position.y = 0.08;
+        ulubatliGroup.add(heroAura);
+
+        ulubatliGroup.position.set(21.4, 7.85, 0);
+        ulubatliGroup.visible = false;
+        scene.add(ulubatliGroup);
+      }
+
+      function buildGoldSparkles3D() {
+        const count = 180;
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          positions[i * 3] = -10 + Math.random() * 62;
+          positions[i * 3 + 1] = 1.5 + Math.random() * 18;
+          positions[i * 3 + 2] = -26 + Math.random() * 52;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+        const mat = new THREE.PointsMaterial({
+          color: 0xffd54f,
+          size: 0.45,
+          transparent: true,
+          opacity: 0.85
+        });
+        goldSparklesPoints = new THREE.Points(geo, mat);
+        goldSparklesPoints.visible = false;
+        scene.add(goldSparklesPoints);
+      }
+
+      function createSoldierMesh(divId, seed) {
+        const group = new THREE.Group();
+        const scaleH = 0.9 + ((seed * 7) % 10) * 0.024;
+        const bodyColor = divId === 2 ? 0x1e3a8a : divId === 1 ? 0x166534 : 0x991b1b;
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.75 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xe3b389, roughness: 0.65 });
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.65, roughness: 0.3 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5c84c, metalness: 0.55, roughness: 0.35 });
+
+        if (divId === 5 && seed === 0) {
+          const robe = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.64, 1.9, 10),
+            new THREE.MeshStandardMaterial({ color: 0x6e0e0e, roughness: 0.55 })
+          );
+          robe.position.y = 0.95;
+          group.add(robe);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), skinMat);
+          head.position.y = 2.1;
+          group.add(head);
+
+          const turban = new THREE.Mesh(
+            new THREE.TorusGeometry(0.28, 0.16, 8, 14),
+            new THREE.MeshStandardMaterial({ color: 0xf8f3e3, roughness: 0.7 })
+          );
+          turban.rotation.x = Math.PI / 2;
+          turban.position.y = 2.34;
+          group.add(turban);
+
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.8, 6), goldMat);
+          pole.position.set(0.45, 1.9, 0);
+          group.add(pole);
+
+          const flag = new THREE.Mesh(
+            new THREE.BoxGeometry(1.35, 0.85, 0.06),
+            new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 })
+          );
+          flag.position.set(1.12, 3.25, 0);
+          group.add(flag);
+
+          group.scale.setScalar(1.22);
+          return group;
+        }
+
+        if (divId === 2) {
+          const horseColor = seed % 2 === 0 ? 0x5c381c : 0x2b2119;
+          const horseBody = new THREE.Mesh(
+            new THREE.BoxGeometry(1.5, 0.65, 0.6),
+            new THREE.MeshStandardMaterial({ color: horseColor, roughness: 0.82 })
+          );
+          horseBody.position.y = 0.82;
+          group.add(horseBody);
+
+          const horseHead = new THREE.Mesh(
+            new THREE.BoxGeometry(0.4, 0.5, 0.32),
+            new THREE.MeshStandardMaterial({ color: horseColor, roughness: 0.82 })
+          );
+          horseHead.position.set(0.8, 1.18, 0);
+          group.add(horseHead);
+
+          const rider = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.82, 8), bodyMat);
+          rider.position.set(-0.05, 1.5, 0);
+          group.add(rider);
+
+          const riderHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), skinMat);
+          riderHead.position.set(-0.05, 2.05, 0);
+          group.add(riderHead);
+
+          const lance = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.1, 5), metalMat);
+          lance.rotation.z = Math.PI / 2 - 0.16;
+          lance.position.set(0.42, 1.7, 0.22);
+          group.add(lance);
+
+          group.scale.setScalar(0.95);
+          return group;
+        }
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.9 * scaleH, 8), bodyMat);
+        torso.position.y = 0.62 * scaleH;
+        group.add(torso);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.2 * scaleH, 8, 8), skinMat);
+        head.position.y = 1.26 * scaleH;
+        group.add(head);
+
+        const helm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16 * scaleH, 0.21 * scaleH, 0.36 * scaleH, 8),
+          divId === 0
+            ? new THREE.MeshStandardMaterial({ color: 0xf7f2e4, roughness: 0.75 })
+            : goldMat
+        );
+        helm.position.y = 1.52 * scaleH;
+        group.add(helm);
+
+        return group;
+      }
+
+      function buildArmyAndCannons() {
+        soldierAgents.forEach((s) => scene.remove(s.mesh));
+        soldierAgents.length = 0;
+
+        cannonGroups.forEach((c) => scene.remove(c.group));
+        cannonGroups.length = 0;
+
+        const soldiersPerDivision = 44;
+        const rows = 4;
+        const cols = Math.ceil(soldiersPerDivision / rows);
+
+        DIVISIONS.forEach((divCfg, divIdx) => {
+          const anchorX = -14 + divCfg.offsetX;
+          const anchorZ = divCfg.offsetZ;
+
+          for (let i = 0; i < soldiersPerDivision; i++) {
+            const col = i % cols;
+            const row = Math.floor(i / cols);
+            const jitterX = (((i * 13 + divIdx * 5) % 7) - 3) * 0.08;
+            const jitterZ = (((i * 19 + divIdx * 7) % 7) - 3) * 0.08;
+
+            const offsetX = -2.4 + col * 0.48 + jitterX;
+            const offsetZ = -1.8 + (row / Math.max(1, rows - 1)) * 3.6 + jitterZ;
+
+            const mesh = createSoldierMesh(divIdx, i);
+            mesh.position.set(anchorX + offsetX, 0, anchorZ + offsetZ);
+            scene.add(mesh);
+
+            soldierAgents.push({
+              divId: divIdx,
+              alive: true,
+              mesh,
+              baseX: anchorX + offsetX,
+              baseZ: anchorZ + offsetZ,
+              targetX: anchorX + offsetX,
+              targetZ: anchorZ + offsetZ,
+              offsetX,
+              offsetZ,
+              speed: divIdx === 2 ? 6.4 : 5.6 + (i % 4) * 0.14,
+              phase: (i * 0.65 + divIdx) % (Math.PI * 2)
+            });
+          }
+        });
+
+        const cannonZ = [-14, -8.5, -3, 3, 8.5, 14];
+        cannonZ.forEach((cz, idx) => {
+          const g = new THREE.Group();
+          const barrel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.38, 0.52, 2.7, 12),
+            new THREE.MeshStandardMaterial({ color: 0x9a4b14, metalness: 0.55, roughness: 0.38 })
+          );
+          barrel.rotation.z = Math.PI / 2;
+          barrel.position.set(0, 0.78, 0);
+          g.add(barrel);
+
+          const carriage = new THREE.Mesh(
+            new THREE.BoxGeometry(1.5, 0.52, 1.35),
+            new THREE.MeshStandardMaterial({ color: 0x3b2312, roughness: 0.85 })
+          );
+          carriage.position.set(0, 0.35, 0);
+          g.add(carriage);
+
+          g.position.set(6.5, 0, cz);
+          scene.add(g);
+          cannonGroups.push({ group: g, baseX: 6.5, z: cz, recoil: 0, index: idx });
+        });
+      }
+
+      function buildEnemyArmy(totalEnemies) {
+        enemyAgents.forEach((e) => scene.remove(e.mesh));
+        enemyAgents.length = 0;
+
+        const guardMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.35 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xe2b48b, roughness: 0.65 });
+
+        for (let i = 0; i < totalEnemies; i++) {
+          const g = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.85, 7), guardMat);
+          body.position.y = 0.56;
+          g.add(body);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 7), skinMat);
+          head.position.y = 1.14;
+          g.add(head);
+
+          const helm = new THREE.Mesh(new THREE.SphereGeometry(0.2, 7, 6, 0, Math.PI * 2, 0, Math.PI / 2), trimMat);
+          helm.position.y = 1.18;
+          g.add(helm);
+
+          let baseX = 25.5;
+          let baseY = 0;
+          let baseZ = 0;
+
+          if (i < 84) {
+            const col = i % 3;
+            const row = Math.floor(i / 3);
+            baseX = 21.5 + col * 1.1;
+            baseY = 7.3;
+            baseZ = -20.5 + (row / 27) * 41;
+          } else if (i < 168) {
+            const idx2 = i - 84;
+            const col = idx2 % 4;
+            const row = Math.floor(idx2 / 4);
+            baseX = 16.5 + col * 1.25;
+            baseY = 0;
+            baseZ = -19 + (row / 20) * 38;
+          } else {
+            const idx3 = i - 168;
+            const col = idx3 % 6;
+            const row = Math.floor(idx3 / 6);
+            baseX = 28.5 + col * 2.2;
+            baseY = 0;
+            baseZ = -18 + (row / 13) * 36;
+          }
+
+          g.position.set(baseX, baseY, baseZ);
+          scene.add(g);
+
+          enemyAgents.push({
+            mesh: g,
+            alive: true,
+            baseX,
+            baseY,
+            baseZ,
+            phase: (i * 0.43) % (Math.PI * 2)
+          });
+        }
+      }
+
+      function buildPools() {
+        for (let i = 0; i < 18; i++) {
+          const m = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0x1f2937 })
+          );
+          m.visible = false;
+          scene.add(m);
+          cannonBallProjectiles.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, life: 0 });
+        }
+
+        for (let i = 0; i < 36; i++) {
+          const m = new THREE.Mesh(
+            new THREE.SphereGeometry(0.45, 7, 7),
+            new THREE.MeshBasicMaterial({ color: 0xd6d3d1, transparent: true, opacity: 0.78 })
+          );
+          m.visible = false;
+          scene.add(m);
+          smokeParticles.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, life: 0 });
+        }
+
+        const geo = new THREE.CylinderGeometry(0.04, 0.04, 1.5, 5);
+        geo.rotateZ(Math.PI / 2);
+        for (let i = 0; i < 42; i++) {
+          const m = new THREE.Mesh(
+            geo,
+            new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : 0xf97316 })
+          );
+          m.visible = false;
+          scene.add(m);
+          combatTracers.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, life: 0 });
+        }
+      }
+
+      function spawnSmokeBurst(x, y, z, count) {
+        let n = 0;
+        for (let i = 0; i < smokeParticles.length && n < count; i++) {
+          const p = smokeParticles[i];
+          if (p.active) continue;
+          p.active = true;
+          p.life = 0.8 + Math.random() * 0.35;
+          p.mesh.visible = true;
+          p.mesh.position.set(x, y, z);
+          p.vx = 1.2 + Math.random() * 2.0;
+          p.vy = 1.5 + Math.random() * 1.8;
+          p.vz = (Math.random() - 0.5) * 2.0;
+          n++;
+        }
+      }
+
+      function spawnCombatTracer(sx, sy, sz, tx, ty, tz, colorHex) {
+        const tr = combatTracers.find((c) => !c.active);
+        if (!tr) return;
+        tr.active = true;
+        tr.life = 0.45;
+        tr.mesh.visible = true;
+        tr.mesh.material.color.setHex(colorHex || 0xfde047);
+        tr.mesh.position.set(sx, sy, sz);
+        tr.vx = (tx - sx) / 0.45;
+        tr.vy = (ty - sy) / 0.45;
+        tr.vz = (tz - sz) / 0.45;
+        tr.mesh.lookAt(
+          tr.mesh.position.x + tr.vx,
+          tr.mesh.position.y + tr.vy,
+          tr.mesh.position.z + tr.vz
+        );
+      }
+
+      function launchCannonBallsVolley() {
+        for (let i = 0; i < cannonGroups.length; i++) {
+          const c = cannonGroups[i];
+          c.recoil = 1.0;
+          spawnSmokeBurst(c.baseX + 1.5, 1.0, c.z, 2);
+          const b = cannonBallProjectiles.find((p) => !p.active);
+          if (b) {
+            b.active = true;
+            b.life = 0.75;
+            b.mesh.visible = true;
+            b.mesh.position.set(c.baseX + 1.4, 0.85, c.z);
+            b.vx = (22.2 - b.mesh.position.x) / 0.75;
+            b.vy = (3.2 - b.mesh.position.y) / 0.75 + 2.4;
+            b.vz = (c.z * 0.85 - b.mesh.position.z) / 0.75;
+          }
+        }
+      }
+
+      function launchArrowVolley(rounds) {
+        const bursts = rounds || 1;
+        for (let r = 0; r < bursts; r++) {
+          for (let i = 0; i < 6; i++) {
+            const zPos = -15 + i * 6 + (Math.random() - 0.5) * 2;
+            const sAg = soldierAgents[i * 35];
+            const eAg = enemyAgents[i * 35];
+            if (sAg && eAg && sAg.alive && eAg.alive) {
+              spawnCombatTracer(sAg.mesh.position.x + 0.4, 1.2, zPos, eAg.mesh.position.x - 0.4, 1.2, zPos, 0xfde047);
+              spawnCombatTracer(eAg.mesh.position.x - 0.4, 1.2, zPos, sAg.mesh.position.x + 0.4, 1.2, zPos, 0xfb7185);
+            }
+          }
+        }
+      }
+
+      function updateCameraTransform() {
+        if (!camera) return;
+        if (state.firstPersonView) {
+          const eyeX = -6.5 + state.camPanX * 0.45;
+          const eyeY = 4.2;
+          const eyeZ = state.camPanZ * 0.55;
+          camera.position.set(eyeX, eyeY, eyeZ);
+          camera.lookAt(
+            eyeX + Math.cos(state.fpPitch) * Math.cos(state.fpYaw) * 30,
+            eyeY + Math.sin(state.fpPitch) * 20,
+            eyeZ + Math.cos(state.fpPitch) * Math.sin(state.fpYaw) * 30
+          );
+        } else {
+          const pitch = Math.max(0.28, Math.min(1.38, state.camPitch));
+          const horiz = Math.cos(pitch) * state.camDistance;
+          const vert = Math.sin(pitch) * state.camDistance;
+          camera.position.set(
+            state.camPanX - Math.cos(state.camYaw) * horiz,
+            vert,
+            state.camPanZ - Math.sin(state.camYaw) * horiz
+          );
+          camera.lookAt(state.camPanX + 3, 1.5, state.camPanZ);
+        }
+      }
+
+      function updateCinematicCamera(dt) {
+        if (!camera || state.mode !== "cinematic") return;
+        const sc = CINEMATIC_SCENES[state.cineSceneIndex] || CINEMATIC_SCENES[0];
+        const t = Math.min(1, state.cineSceneTimer / state.cineSceneDuration);
+        const targetPos = new THREE.Vector3(
+          sc.camPos[0] + t * 2.4,
+          sc.camPos[1] + Math.sin(t * Math.PI) * 1.2,
+          sc.camPos[2] - t * 1.5
+        );
+        camera.position.lerp(targetPos, Math.min(1, dt * 3.5));
+        camera.lookAt(sc.lookAt[0], sc.lookAt[1], sc.lookAt[2]);
+      }
+
+      function setupCameraAndMapClick() {
+        let isDragging = false;
+        let dragDistance = 0;
+        let prevX = 0;
+        let prevY = 0;
+
+        const down = (e) => {
+          const pt = e.touches ? e.touches[0] : e;
+          isDragging = true;
+          dragDistance = 0;
+          prevX = pt.clientX;
+          prevY = pt.clientY;
+        };
+
+        const move = (e) => {
+          if (!isDragging) return;
+          const pt = e.touches ? e.touches[0] : e;
+          const dx = pt.clientX - prevX;
+          const dy = pt.clientY - prevY;
+          dragDistance += Math.hypot(dx, dy);
+          prevX = pt.clientX;
+          prevY = pt.clientY;
+
+          if (state.mode === "cinematic") return;
+
+          if (state.firstPersonView) {
+            state.fpYaw = Math.max(-0.85, Math.min(0.85, state.fpYaw - dx * 0.0045));
+            state.fpPitch = Math.max(-0.45, Math.min(0.45, state.fpPitch - dy * 0.004));
+            state.camPanZ = Math.max(-16, Math.min(16, state.camPanZ - dx * 0.02));
+          } else {
+            state.camYaw -= dx * 0.007;
+            state.camPitch = Math.max(0.28, Math.min(1.38, state.camPitch + dy * 0.006));
+            state.camPanZ = Math.max(-16, Math.min(16, state.camPanZ - dx * 0.015));
+          }
+          updateCameraTransform();
+        };
+
+        const up = (e) => {
+          const wasClick = isDragging && dragDistance < 8;
+          isDragging = false;
+          if (wasClick && state.mode === "command" && !state.firstPersonView) {
+            const pt = e.changedTouches ? e.changedTouches[0] : e;
+            handleMapPointClick(pt.clientX, pt.clientY);
+          }
+        };
+
+        els.canvas.addEventListener("mousedown", down);
+        window.addEventListener("mousemove", move);
+        window.addEventListener("mouseup", up);
+        els.canvas.addEventListener("touchstart", down, { passive: true });
+        window.addEventListener("touchmove", move, { passive: true });
+        window.addEventListener("touchend", up);
+        els.canvas.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            state.camDistance = Math.max(18, Math.min(78, state.camDistance + e.deltaY * 0.025));
+            updateCameraTransform();
+          },
+          { passive: false }
+        );
+      }
+
+      function handleMapPointClick(clientX, clientY) {
+        if (!camera || !groundPlane) return;
+        const rect = els.canvas.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObject(groundPlane);
+        if (!hits || hits.length === 0) return;
+
+        const pt = hits[0].point;
+        const tx = Math.max(-23, Math.min(16.5, pt.x));
+        const tz = Math.max(-18, Math.min(18, pt.z));
+
+        if (waypointBeacon) {
+          waypointBeacon.position.set(tx, 0, tz);
+        }
+
+        triggerQuestionForAction({
+          type: "move",
+          x: tx,
+          z: tz,
+          label: `Harita Noktası (${tx.toFixed(0)}, ${tz.toFixed(0)})`,
+          sectorId: "custom",
+          divisionChoice: state.selectedDivision
+        });
+      }
+
+      function handleResize() {
+        if (!renderer || !camera) return;
+        const parent = els.canvas.parentElement;
+        const w = Math.max(320, parent.clientWidth);
+        const h = Math.max(240, parent.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, state.fpsPerfMode ? 1.15 : 1.75));
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        updateCameraTransform();
+      }
+
+      function getSelectedDivisionLabel() {
+        if (state.selectedDivision === "all") {
+          return "Tüm Ordu (6 Tümen • 264 Asker)";
+        }
+        const divObj = DIVISIONS[Number(state.selectedDivision)];
+        return divObj ? divObj.name : "Seçili Tümen";
+      }
+
+      function recountAliveForces() {
+        let fCount = 0;
+        for (let i = 0; i < soldierAgents.length; i++) {
+          if (soldierAgents[i].alive) fCount++;
+        }
+        let eCount = 0;
+        for (let i = 0; i < enemyAgents.length; i++) {
+          if (enemyAgents[i].alive) eCount++;
+        }
+        state.friendlyAlive = fCount;
+        state.enemyAlive = eCount;
+      }
+
+      function applyCasualties(friendlyLoss, enemyLoss) {
+        let fRem = Math.max(0, friendlyLoss || 0);
+        for (let i = soldierAgents.length - 1; i >= 0 && fRem > 0; i--) {
+          if (soldierAgents[i].alive && !(soldierAgents[i].divId === 5 && i % 44 === 0)) {
+            soldierAgents[i].alive = false;
+            soldierAgents[i].mesh.visible = false;
+            spawnSmokeBurst(soldierAgents[i].mesh.position.x, 0.8, soldierAgents[i].mesh.position.z, 1);
+            fRem--;
+          }
+        }
+
+        let eRem = Math.max(0, enemyLoss || 0);
+        for (let i = enemyAgents.length - 1; i >= 0 && eRem > 0; i--) {
+          if (enemyAgents[i].alive) {
+            enemyAgents[i].alive = false;
+            enemyAgents[i].mesh.visible = false;
+            spawnSmokeBurst(enemyAgents[i].mesh.position.x, 0.9, enemyAgents[i].mesh.position.z, 1);
+            eRem--;
+          }
+        }
+
+        recountAliveForces();
+      }
+
+      function updateConquestProgress(deltaGain) {
+        const ch = CHAPTERS[state.chapterIndex];
+        const stepRatio = (state.stepIndex + 1) / ch.steps.length;
+        const wallRatio = 1 - Math.max(0, Math.min(1, state.wallProgress / state.wallMaxHp));
+        const enemyRatio = 1 - Math.max(0, Math.min(1, state.enemyAlive / 252));
+        const computed = Math.round((stepRatio * 0.4 + wallRatio * 0.3 + enemyRatio * 0.3) * 100);
+        state.conquestProgress = Math.max(0, Math.min(100, Math.max(state.conquestProgress + (deltaGain || 0), computed)));
+      }
+
+      function loadChapter(idx, targetMode) {
+        state.chapterIndex = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
+        const ch = CHAPTERS[state.chapterIndex];
+
+        state.stepIndex = 0;
+        state.wallMaxHp = ch.wallHp;
+        state.wallProgress = ch.wallHp;
+        state.conquestProgress = 0;
+        state.fireEnabled = true;
+        state.arrowWarActive = false;
+        state.ramDeployed = false;
+        state.gateBroken = false;
+        state.assaultActive = false;
+        state.assaultTimer = 0;
+        state.activeSectorId = "otag";
+        state.activeLocationLabel = getSelectedDivisionLabel();
+        state.mode = targetMode || "command";
+
+        if (wallMainMesh) {
+          wallMainMesh.material.color.setHex(ch.wallColor);
+          wallMainMesh.scale.y = 1;
+          wallMainMesh.position.y = 3.6;
+        }
+        if (gateArchMesh) {
+          gateArchMesh.scale.set(1, 1, 1);
+          gateArchMesh.position.y = 2.1;
+          gateArchMesh.visible = true;
+        }
+        const gLeft = wallGroup && wallGroup.getObjectByName("gateDoorLeft");
+        const gRight = wallGroup && wallGroup.getObjectByName("gateDoorRight");
+        if (gLeft) {
+          gLeft.visible = true;
+          gLeft.rotation.y = 0;
+          gLeft.position.set(20.9, 1.65, -0.82);
+        }
+        if (gRight) {
+          gRight.visible = true;
+          gRight.rotation.y = 0;
+          gRight.position.set(20.9, 1.65, 0.82);
+        }
+        if (batteringRamGroup) {
+          batteringRamGroup.visible = false;
+          batteringRamGroup.position.set(-10, 0, 0);
+        }
+        if (ulubatliGroup) {
+          ulubatliGroup.visible = false;
+        }
+        if (goldSparklesPoints) {
+          goldSparklesPoints.visible = false;
+        }
+
+        soldierAgents.forEach((s) => {
+          s.alive = true;
+          s.mesh.visible = true;
+          s.targetX = s.baseX;
+          s.targetZ = s.baseZ;
+          s.mesh.position.set(s.baseX, 0, s.baseZ);
+        });
+
+        enemyAgents.forEach((e) => {
+          e.alive = true;
+          e.mesh.visible = true;
+          e.mesh.position.set(e.baseX, e.baseY, e.baseZ);
+        });
+
+        recountAliveForces();
+
+        document.querySelectorAll(".sector-btn").forEach((btn) => {
+          btn.classList.remove("active-sector");
+        });
+
+        populateChapterSelects();
+        updateModeUi();
+        updateHud();
+        updateCameraTransform();
+      }
+
+      function updateModeUi() {
+        els.titleScreen.classList.toggle("hidden", state.mode !== "title");
+        els.cinematicOverlay.classList.toggle("hidden", state.mode !== "cinematic");
+        els.endModal.classList.toggle("hidden", state.mode !== "ended");
+        els.fpReticle.classList.toggle("hidden", !state.firstPersonView || state.mode === "title" || state.mode === "cinematic");
+        els.phaseBadge.textContent = `${CHAPTERS[state.chapterIndex].name} • ${state.mode === "cinematic" ? "Sinematik" : "Komuta"}`;
+      }
+
+      function updateHud() {
+        const ch = CHAPTERS[state.chapterIndex];
+        const step = ch.steps[state.stepIndex] || ch.steps[0];
+        const wallPct = Math.max(0, Math.min(100, Math.round((state.wallProgress / state.wallMaxHp) * 100)));
+        const stepPct = Math.round(((state.stepIndex + 1) / ch.steps.length) * 100);
+        updateConquestProgress(0);
+
+        const totalForces = Math.max(1, state.friendlyAlive + state.enemyAlive);
+        const fPct = Math.round((state.friendlyAlive / totalForces) * 100);
+        const ePct = 100 - fPct;
+        if (els.armyCountText) {
+          els.armyCountText.textContent = `${state.friendlyAlive} / ${state.enemyAlive}`;
+        }
+        if (els.friendlyBar) els.friendlyBar.style.width = `${fPct}%`;
+        if (els.enemyBar) els.enemyBar.style.width = `${ePct}%`;
+
+        els.wallHpText.textContent = `${wallPct}%`;
+        els.wallHpBar.style.width = `${wallPct}%`;
+
+        els.stepProgressText.textContent = `${state.stepIndex + 1} / ${ch.steps.length} • %${state.conquestProgress}`;
+        els.stepProgressBar.style.width = `${Math.max(stepPct, state.conquestProgress)}%`;
+
+        els.activeLocationLabel.textContent = `${state.activeLocationLabel} (Fetih %${state.conquestProgress})`;
+        els.currentObjectiveText.textContent = `Görev (${state.stepIndex + 1}/${ch.steps.length} • Fetih %${state.conquestProgress}): ${step.text}`;
+        els.executeStageBtnText.textContent = `Görev Adımı ${state.stepIndex + 1} (1 Soru)`;
+
+        els.firstPersonBtn.textContent = state.firstPersonView ? "1. Şahıs: Açık" : "1. Şahıs: Kapalı";
+        els.firstPersonBtn.className = state.firstPersonView
+          ? "px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold border border-amber-300 bg-amber-600 text-white cursor-pointer whitespace-nowrap"
+          : "px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold border border-amber-400/60 bg-[#5c1e1e] text-[#ffe8a3] hover:bg-[#752626] cursor-pointer whitespace-nowrap";
+
+        els.fpsPerfBtn.textContent = state.fpsPerfMode ? "Hız Modu: Açık" : "Grafik: Yüksek";
+        els.fpsPerfBtn.className = state.fpsPerfMode
+          ? "px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold border border-amber-400/60 bg-emerald-900/85 text-emerald-100 hover:bg-emerald-800 cursor-pointer whitespace-nowrap"
+          : "px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold border border-amber-400/60 bg-amber-800/85 text-amber-100 hover:bg-amber-700 cursor-pointer whitespace-nowrap";
+      }
+
+      function pickNextQuestion() {
+        const q = TURKISH_QUESTIONS[state.questionCursor % TURKISH_QUESTIONS.length];
+        state.questionCursor += 1;
+        return q;
+      }
+
+      function triggerQuestionForAction(actionObj) {
+        state.pendingAction = actionObj;
+        state.currentQuestion = pickNextQuestion();
+        state.lastQuestionCorrect = false;
+
+        if (typeof actionObj.x === "number" && typeof actionObj.z === "number" && waypointBeacon) {
+          waypointBeacon.position.set(actionObj.x, 0, actionObj.z);
+        }
+
+        const q = state.currentQuestion;
+        els.qTopicBadge.textContent = `5. Sınıf Türkçe • ${q.topic}`;
+
+        if (actionObj.type === "move" || actionObj.type === "sector") {
+          const secOrLabel = actionObj.sector ? actionObj.sector.name : actionObj.label;
+          els.qPurposeTag.textContent = `Hareket Sorusu → ${secOrLabel}`;
+        } else if (actionObj.type === "tactic_command") {
+          els.qPurposeTag.textContent = `Taktik Emir: ${actionObj.commandTitle}`;
+        } else {
+          els.qPurposeTag.textContent = `Görev ${state.stepIndex + 1}/3 Sorusu`;
+        }
+
+        els.qText.textContent = q.question;
+        els.qFeedback.classList.add("hidden");
+        els.qActions.classList.add("hidden");
+        els.qOptions.innerHTML = "";
+
+        const letters = ["A", "B", "C", "D"];
+        q.options.forEach((opt, i) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className =
+            "w-full text-left px-3.5 py-2.5 rounded-xl bg-[#fff8e8] hover:bg-[#faeccb] border-2 border-[#b88b32] text-[#231407] font-semibold text-xs sm:text-sm flex items-center gap-2.5 cursor-pointer transition";
+          btn.innerHTML = `<span class="w-6 h-6 rounded-full bg-[#8b1e1e] text-[#ffe8a3] text-xs font-extrabold flex items-center justify-center shrink-0">${letters[i]}</span><span>${opt}</span>`;
+          btn.addEventListener("click", () => handleAnswer(i));
+          els.qOptions.appendChild(btn);
+        });
+
+        els.questionModal.classList.remove("hidden");
+      }
+
+      function handleAnswer(selectedIndex) {
+        const q = state.currentQuestion;
+        if (!q) return;
+
+        els.qOptions.querySelectorAll("button").forEach((btn, idx) => {
+          btn.disabled = true;
+          btn.classList.remove("hover:bg-[#faeccb]");
+          if (idx === q.answer) {
+            btn.classList.add("bg-emerald-100", "border-emerald-700", "text-emerald-950");
+          } else if (idx === selectedIndex && idx !== q.answer) {
+            btn.classList.add("bg-red-100", "border-red-700", "text-red-950");
+          }
+        });
+
+        const isCorrect = selectedIndex === q.answer;
+        state.lastQuestionCorrect = isCorrect;
+        els.qFeedback.classList.remove("hidden");
+        els.qActions.classList.remove("hidden");
+
+        if (isCorrect) {
+          state.correctCount += 1;
+          els.qFeedback.className =
+            "mt-3.5 p-3 rounded-xl text-xs sm:text-sm font-semibold border bg-emerald-50 border-emerald-600 text-emerald-900";
+          els.qFeedback.innerHTML = `✅ <strong>Doğru!</strong> ${q.explanation}`;
+          els.qRetryBtn.classList.add("hidden");
+          els.qContinueBtn.textContent = "Hareketi Başlat";
+        } else {
+          els.qFeedback.className =
+            "mt-3.5 p-3 rounded-xl text-xs sm:text-sm font-semibold border bg-red-50 border-red-600 text-red-900";
+          els.qFeedback.innerHTML = `❌ <strong>Yanlış oldu.</strong> ${q.explanation}`;
+          els.qRetryBtn.classList.remove("hidden");
+          els.qContinueBtn.textContent = "Yine de Devam Et";
+        }
+      }
+
+      function applyMoveToDivision(moveCfg) {
+        const divChoice = moveCfg.divisionChoice || state.selectedDivision;
+        soldierAgents.forEach((s) => {
+          if (!s.alive) return;
+          if (divChoice === "all" || String(s.divId) === String(divChoice)) {
+            s.targetX = Math.max(-23, Math.min(18.5, moveCfg.x + s.offsetX * 0.65));
+            s.targetZ = Math.max(-18.5, Math.min(18.5, moveCfg.z + s.offsetZ * 0.65));
+          }
+        });
+        state.activeSectorId = moveCfg.sectorId || "custom";
+        state.activeLocationLabel = moveCfg.label || "Hedef Nokta";
+        updateConquestProgress(4);
+        updateHud();
+        showStatusToast(`🚩 ${state.activeLocationLabel} yönüne ilerleniyor!`);
+      }
+
+      function advanceStepOrFinishChapter() {
+        const ch = CHAPTERS[state.chapterIndex];
+        if (state.stepIndex < ch.steps.length - 1) {
+          state.stepIndex += 1;
+          updateConquestProgress(10);
+          updateHud();
+        } else {
+          state.conquestProgress = 100;
+          if (state.chapterIndex === CHAPTERS.length - 1) {
+            startCinematicSequence();
+          } else {
+            openChapterEndModal(true, false);
+          }
+        }
+      }
+
+      function shatterGateAndBreachWall(damageAmount) {
+        state.wallProgress = Math.max(0, state.wallProgress - (damageAmount || 18));
+        if (wallMainMesh) {
+          const r = Math.max(0.28, state.wallProgress / state.wallMaxHp);
+          wallMainMesh.scale.y = r;
+          wallMainMesh.position.y = (7.2 * r) / 2;
+        }
+
+        const gLeft = wallGroup && wallGroup.getObjectByName("gateDoorLeft");
+        const gRight = wallGroup && wallGroup.getObjectByName("gateDoorRight");
+
+        if (!state.gateBroken) {
+          state.gateBroken = true;
+          spawnSmokeBurst(21.2, 1.8, 0, 12);
+          launchCannonBallsVolley();
+          launchArrowVolley(3);
+
+          if (gLeft) {
+            gLeft.rotation.y = -1.25;
+            gLeft.position.set(20.4, 1.5, -1.75);
+          }
+          if (gRight) {
+            gRight.rotation.y = 1.25;
+            gRight.position.set(20.4, 1.5, 1.75);
+          }
+          if (gateArchMesh) {
+            gateArchMesh.scale.set(0.55, 0.25, 0.45);
+            gateArchMesh.position.y = 0.55;
+          }
+
+          enemyAgents.forEach((e, idx) => {
+            if (Math.abs(e.baseZ) < 6.5 && e.baseY < 1) {
+              e.baseX = 28.5 + (idx % 5) * 2.4;
+              e.baseZ = -9 + (idx % 7) * 3.0;
+            }
+          });
+        }
+      }
+
+      function applyTacticCommand(cmdId) {
+        const ch = CHAPTERS[state.chapterIndex];
+        const step = ch.steps[state.stepIndex] || ch.steps[0];
+        const targetSec = SECTORS[step.sector] || SECTORS.topkapi;
+        const bonus = state.lastQuestionCorrect ? 1.25 : 0.85;
+
+        if (cmdId === "saldir") {
+          state.fireEnabled = true;
+          state.arrowWarActive = true;
+          state.assaultActive = true;
+          state.assaultTimer = 6.5;
+          launchArrowVolley(3);
+          launchCannonBallsVolley();
+
+          soldierAgents.forEach((s, idx) => {
+            if (!s.alive) return;
+            if (state.selectedDivision === "all" || String(s.divId) === String(state.selectedDivision)) {
+              const laneZ = -17 + ((idx * 7) % 35);
+              if (idx % 4 === 0) {
+                s.targetX = 20.6;
+                s.targetZ = -2.2 + (idx % 5) * 1.1;
+              } else {
+                s.targetX = 18.8 + (idx % 3) * 0.6;
+                s.targetZ = laneZ;
+              }
+            }
+          });
+
+          const fLoss = Math.max(4, Math.round(9 * (2 - bonus * 0.6)));
+          const eLoss = Math.max(12, Math.round(28 * bonus));
+          applyCasualties(fLoss, eLoss);
+
+          state.activeLocationLabel = "Kapı & Sur Önü Sıcak Savaş";
+          shatterGateAndBreachWall(Math.round(22 * bonus));
+          updateConquestProgress(12);
+          updateHud();
+          showStatusToast(`⚔️ SALDIRI: ${eLoss} düşman saf dışı, ${fLoss} dost kayıp! Fetih %${state.conquestProgress}'e çıktı!`);
+        } else if (cmdId === "ok_savasi") {
+          state.arrowWarActive = true;
+          state.fireEnabled = true;
+          launchArrowVolley(3);
+          const fLoss = Math.max(2, Math.round(5 * (2 - bonus * 0.6)));
+          const eLoss = Math.max(8, Math.round(18 * bonus));
+          applyCasualties(fLoss, eLoss);
+          state.wallProgress = Math.max(0, state.wallProgress - Math.round(8 * bonus));
+          updateConquestProgress(7);
+          updateHud();
+          showStatusToast(`🏹 OK SAVAŞI: ${eLoss} düşman, ${fLoss} dost kayıp! Fetih %${state.conquestProgress}!`);
+        } else if (cmdId === "ates_ac") {
+          state.fireEnabled = true;
+          launchCannonBallsVolley();
+          const fLoss = Math.max(1, Math.round(3 * (2 - bonus * 0.6)));
+          const eLoss = Math.max(10, Math.round(22 * bonus));
+          applyCasualties(fLoss, eLoss);
+          state.wallProgress = Math.max(0, state.wallProgress - Math.round(14 * bonus));
+          if (wallMainMesh) {
+            const r = Math.max(0.32, state.wallProgress / state.wallMaxHp);
+            wallMainMesh.scale.y = r;
+            wallMainMesh.position.y = (7.2 * r) / 2;
+          }
+          updateConquestProgress(9);
+          updateHud();
+          showStatusToast(`💣 TOP ATIŞI: ${eLoss} düşman kayıp, sur zayıfladı! Fetih %${state.conquestProgress}!`);
+        } else if (cmdId === "atesi_durdur") {
+          state.fireEnabled = false;
+          state.arrowWarActive = false;
+          updateHud();
+          showStatusToast("🛑 ATEŞİ DURDUR: Top ve ok ateşi durduruldu.");
+        } else if (cmdId === "koc_basi") {
+          state.ramDeployed = true;
+          state.assaultActive = true;
+          state.assaultTimer = 5.0;
+          state.ramTargetX = 19.6;
+          state.ramTargetZ = 0;
+          if (batteringRamGroup) {
+            batteringRamGroup.visible = true;
+            batteringRamGroup.position.set(-10, 0, 0);
+          }
+          const fLoss = Math.max(3, Math.round(7 * (2 - bonus * 0.6)));
+          const eLoss = Math.max(14, Math.round(26 * bonus));
+          applyCasualties(fLoss, eLoss);
+          shatterGateAndBreachWall(Math.round(24 * bonus));
+          updateConquestProgress(13);
+          updateHud();
+          showStatusToast(`🪵 KOÇ BAŞI: Kapı yarıldı, ${eLoss} düşman kayıp! Fetih %${state.conquestProgress}!`);
+        } else if (cmdId === "step") {
+          applyMoveToDivision({
+            x: targetSec.x,
+            z: targetSec.z,
+            label: targetSec.name,
+            sectorId: step.sector,
+            divisionChoice: state.selectedDivision
+          });
+          advanceStepOrFinishChapter();
+        }
+      }
+
+      function openChapterEndModal(victory, isFinalCinematicDone) {
+        state.mode = "ended";
+        updateModeUi();
+
+        if (isFinalCinematicDone) {
+          els.endIcon.textContent = "🕌";
+          els.endTitle.textContent = "1453 Fetih Destanı Tamamlandı!";
+          els.endDesc.textContent = "İstanbul'un fethi, surlarda dalgalanan sancak ve 5. sınıf Türkçe görevleriyle destanlaştı.";
+          els.nextChapterBtn.textContent = "1. Bölümden Başla";
+        } else if (victory) {
+          els.endIcon.textContent = "🏆";
+          els.endTitle.textContent = `${CHAPTERS[state.chapterIndex].name} Tamamlandı!`;
+          els.endDesc.textContent = "Görev adımlarını başarıyla tamamladın. Bir sonraki aşamaya geçebilirsin.";
+          els.nextChapterBtn.textContent =
+            state.chapterIndex < CHAPTERS.length - 1 ? "Sonraki Bölüm →" : "Fetih Sinematiğini İzle →";
+        }
+
+        els.statCorrect.textContent = String(state.correctCount);
+        els.statMoves.textContent = String(state.movesCount);
+      }
+
+      function applyCinematicSceneVisuals(sceneIdx) {
+        if (ulubatliGroup) {
+          ulubatliGroup.visible = true;
+          if (sceneIdx === 1) {
+            ulubatliGroup.position.set(22.2, 3.6, 0);
+          } else {
+            ulubatliGroup.position.set(21.4, 7.85, 0);
+          }
+        }
+        if (goldSparklesPoints) {
+          goldSparklesPoints.visible = sceneIdx >= 1;
+        }
+        if (sceneIdx === 1) {
+          soldierAgents.forEach((s, i) => {
+            if (!s.alive) return;
+            s.targetX = 24 + (i % 6) * 2.2;
+            s.targetZ = -12 + ((i * 5) % 24);
+          });
+          launchArrowVolley(2);
+        } else if (sceneIdx === 2) {
+          launchCannonBallsVolley();
+        }
+      }
+
+      function renderCinematicScene() {
+        const sc = CINEMATIC_SCENES[state.cineSceneIndex] || CINEMATIC_SCENES[0];
+        state.cineSceneTimer = 0;
+        els.cineSceneCounter.textContent = `Sahne ${state.cineSceneIndex + 1} / ${CINEMATIC_SCENES.length}`;
+        els.cineSubtitleTag.textContent = sc.tag;
+        els.cineTitle.textContent = sc.title;
+        els.cineStoryText.textContent = sc.text;
+        els.cineNextBtn.textContent =
+          state.cineSceneIndex < CINEMATIC_SCENES.length - 1 ? "Sonraki Sahne →" : "Fethi Tamamla ✓";
+        applyCinematicSceneVisuals(state.cineSceneIndex);
+      }
+
+      function startCinematicSequence() {
+        state.mode = "cinematic";
+        state.firstPersonView = false;
+        state.cineSceneIndex = 0;
+        updateModeUi();
+        renderCinematicScene();
+      }
+
+      function nextCinematicScene() {
+        if (state.cineSceneIndex < CINEMATIC_SCENES.length - 1) {
+          state.cineSceneIndex += 1;
+          renderCinematicScene();
+        } else {
+          state.mode = "command";
+          updateModeUi();
+          if (ulubatliGroup) {
+            ulubatliGroup.visible = true;
+            ulubatliGroup.position.set(21.4, 7.85, 0);
+          }
+          openChapterEndModal(true, true);
+        }
+      }
+
+      function bindUiEvents() {
+        els.startGameBtn.addEventListener("click", () => {
+          const idx = Number(els.titleChapterSelect.value || 0);
+          loadChapter(idx, "command");
+          showStatusToast("⚔️ Komuta başladı! Birlikleri yönet veya görev adımını başlat.");
+        });
+
+        els.titleCinematicBtn.addEventListener("click", () => {
+          loadChapter(0, "cinematic");
+          startCinematicSequence();
+        });
+
+        els.hudCinematicBtn.addEventListener("click", () => {
+          if (state.mode === "cinematic") {
+            state.mode = "command";
+            updateModeUi();
+            updateCameraTransform();
+          } else {
+            startCinematicSequence();
+          }
+        });
+
+        els.hudChapterSelect.addEventListener("change", (e) => {
+          loadChapter(Number(e.target.value || 0), "command");
+        });
+
+        els.divisionSelect.addEventListener("change", (e) => {
+          state.selectedDivision = e.target.value;
+          updateHud();
+        });
+
+        els.firstPersonBtn.addEventListener("click", () => {
+          state.firstPersonView = !state.firstPersonView;
+          updateHud();
+          updateCameraTransform();
+          showStatusToast(
+            state.firstPersonView ? "👁️ 1. Şahıs komuta bakışı açıldı." : "🛰️ Kuş bakışı komuta kamerasına dönüldü."
+          );
+        });
+
+        els.fpsPerfBtn.addEventListener("click", () => {
+          state.fpsPerfMode = !state.fpsPerfMode;
+          if (renderer) {
+            renderer.shadowMap.enabled = !state.fpsPerfMode;
+          }
+          if (dirLight) {
+            dirLight.castShadow = !state.fpsPerfMode;
+          }
+          handleResize();
+          updateHud();
+          showStatusToast(
+            state.fpsPerfMode ? "⚡ Hız Modu aktif: yüksek FPS öncelikli." : "✨ Yüksek Grafik modu aktif."
+          );
+        });
+
+        document.querySelectorAll(".sector-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const secKey = btn.dataset.sector;
+            const sec = SECTORS[secKey];
+            if (!sec) return;
+            document.querySelectorAll(".sector-btn").forEach((b) => b.classList.remove("active-sector"));
+            btn.classList.add("active-sector");
+
+            triggerQuestionForAction({
+              type: "sector",
+              sector: sec,
+              sectorId: secKey,
+              x: sec.x,
+              z: sec.z,
+              label: sec.name,
+              divisionChoice: state.selectedDivision
+            });
+          });
+        });
+
+        const tacticLabels = {
+          saldir: "Saldır",
+          ok_savasi: "Ok Savaşı",
+          ates_ac: "Top Atışı",
+          atesi_durdur: "Ateşi Durdur",
+          koc_basi: "Koç Başı Getir"
+        };
+
+        document.querySelectorAll(".tactic-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const cmd = btn.dataset.cmd;
+            triggerQuestionForAction({
+              type: "tactic_command",
+              commandId: cmd,
+              commandTitle: tacticLabels[cmd] || cmd
+            });
+          });
+        });
+
+        els.executeStageBtn.addEventListener("click", () => {
+          const ch = CHAPTERS[state.chapterIndex];
+          const step = ch.steps[state.stepIndex] || ch.steps[0];
+          const sec = SECTORS[step.sector] || SECTORS.topkapi;
+          triggerQuestionForAction({
+            type: "step",
+            sector: sec,
+            sectorId: step.sector,
+            x: sec.x,
+            z: sec.z,
+            label: sec.name,
+            divisionChoice: state.selectedDivision
+          });
+        });
+
+        els.qRetryBtn.addEventListener("click", () => {
+          if (!state.currentQuestion) return;
+          const act = state.pendingAction;
+          state.pendingAction = act;
+          els.qFeedback.classList.add("hidden");
+          els.qActions.classList.add("hidden");
+          els.qOptions.querySelectorAll("button").forEach((btn) => {
+            btn.disabled = false;
+            btn.classList.remove(
+              "bg-emerald-100",
+              "border-emerald-700",
+              "text-emerald-950",
+              "bg-red-100",
+              "border-red-700",
+              "text-red-950"
+            );
+            btn.classList.add("hover:bg-[#faeccb]");
+          });
+        });
+
+        els.qContinueBtn.addEventListener("click", () => {
+          els.questionModal.classList.add("hidden");
+          const act = state.pendingAction;
+          state.pendingAction = null;
+          state.movesCount += 1;
+
+          if (!act) return;
+          if (act.type === "move" || act.type === "sector") {
+            applyMoveToDivision(act);
+          } else if (act.type === "tactic_command") {
+            applyTacticCommand(act.commandId);
+          } else if (act.type === "step") {
+            applyMoveToDivision(act);
+            advanceStepOrFinishChapter();
+          }
+        });
+
+        els.cineNextBtn.addEventListener("click", nextCinematicScene);
+        els.cineExitBtn.addEventListener("click", () => {
+          state.mode = "command";
+          updateModeUi();
+          updateCameraTransform();
+        });
+
+        els.nextChapterBtn.addEventListener("click", () => {
+          els.endModal.classList.add("hidden");
+          if (state.chapterIndex < CHAPTERS.length - 1) {
+            loadChapter(state.chapterIndex + 1, "command");
+          } else {
+            startCinematicSequence();
+          }
+        });
+
+        els.replayBtn.addEventListener("click", () => {
+          els.endModal.classList.add("hidden");
+          loadChapter(state.chapterIndex, "command");
+        });
+
+        window.addEventListener("resize", handleResize);
+      }
+
+      function updateWorld(dt) {
+        state.elapsedTime += dt;
+
+        if (waypointRing) {
+          const pulse = 1 + Math.sin(state.elapsedTime * 4.5) * 0.14;
+          waypointRing.scale.set(pulse, pulse, 1);
+          waypointBeacon.rotation.y += dt * 1.4;
+        }
+
+        for (let i = 0; i < torchLights.length; i++) {
+          const t = torchLights[i];
+          t.mesh.position.y = t.baseY + Math.sin(state.elapsedTime * 9 + t.phase) * 0.06;
+        }
+
+        if (ulubatliFlagMesh && ulubatliGroup && ulubatliGroup.visible) {
+          ulubatliFlagMesh.rotation.y = Math.sin(state.elapsedTime * 5.2) * 0.22;
+        }
+
+        if (goldSparklesPoints && goldSparklesPoints.visible) {
+          goldSparklesPoints.rotation.y += dt * 0.18;
+        }
+
+        if (state.assaultActive) {
+          state.assaultTimer = Math.max(0, state.assaultTimer - dt);
+          if (state.assaultTimer <= 0) {
+            state.assaultActive = false;
+          }
+        }
+
+        if (state.mode === "command" && state.fireEnabled) {
+          state.ambientFireTimer += dt;
+          const interval = state.assaultActive ? 1.15 : 2.5;
+          if (state.ambientFireTimer >= interval) {
+            state.ambientFireTimer = 0;
+            launchCannonBallsVolley();
+            if (state.arrowWarActive || state.assaultActive) {
+              launchArrowVolley(state.assaultActive ? 2 : 1);
+            }
+          }
+        }
+
+        if (state.ramDeployed && batteringRamGroup && batteringRamGroup.visible) {
+          const dx = state.ramTargetX - batteringRamGroup.position.x;
+          const dz = state.ramTargetZ - batteringRamGroup.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.15) {
+            const step = Math.min(dist, 4.6 * dt);
+            batteringRamGroup.position.x += (dx / dist) * step;
+            batteringRamGroup.position.z += (dz / dist) * step;
+          } else {
+            batteringRamGroup.position.x = state.ramTargetX + Math.sin(state.elapsedTime * 16) * 0.12;
+          }
+        }
+
+        for (let i = 0; i < cannonGroups.length; i++) {
+          const c = cannonGroups[i];
+          if (c.recoil > 0) {
+            c.recoil = Math.max(0, c.recoil - dt * 3.2);
+            c.group.position.x = c.baseX - c.recoil * 0.45;
+          } else {
+            c.group.position.x = c.baseX;
+          }
+        }
+
+        for (let i = 0; i < cannonBallProjectiles.length; i++) {
+          const b = cannonBallProjectiles[i];
+          if (!b.active) continue;
+          b.life -= dt;
+          b.vy -= 9.8 * dt;
+          b.mesh.position.x += b.vx * dt;
+          b.mesh.position.y += b.vy * dt;
+          b.mesh.position.z += b.vz * dt;
+          if (b.life <= 0 || b.mesh.position.y <= 0.15) {
+            b.active = false;
+            b.mesh.visible = false;
+            spawnSmokeBurst(b.mesh.position.x, 0.5, b.mesh.position.z, 3);
+          }
+        }
+
+        for (let i = 0; i < smokeParticles.length; i++) {
+          const p = smokeParticles[i];
+          if (!p.active) continue;
+          p.life -= dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          const s = Math.max(0.2, p.life * 1.4);
+          p.mesh.scale.setScalar(s);
+          if (p.life <= 0) {
+            p.active = false;
+            p.mesh.visible = false;
+          }
+        }
+
+        for (let i = 0; i < combatTracers.length; i++) {
+          const tr = combatTracers[i];
+          if (!tr.active) continue;
+          tr.life -= dt;
+          tr.mesh.position.x += tr.vx * dt;
+          tr.mesh.position.y += tr.vy * dt;
+          tr.mesh.position.z += tr.vz * dt;
+          if (tr.life <= 0) {
+            tr.active = false;
+            tr.mesh.visible = false;
+          }
+        }
+
+        const sStep = state.fpsPerfMode ? 2 : 1;
+        for (let i = 0; i < soldierAgents.length; i += sStep) {
+          const s = soldierAgents[i];
+          if (!s.alive) continue;
+          const dx = s.targetX - s.mesh.position.x;
+          const dz = s.targetZ - s.mesh.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.12) {
+            const moveSpd = (state.assaultActive ? s.speed * 1.35 : s.speed) * sStep;
+            const stepDist = Math.min(dist, moveSpd * dt);
+            s.mesh.position.x += (dx / dist) * stepDist;
+            s.mesh.position.z += (dz / dist) * stepDist;
+            s.mesh.rotation.y = Math.atan2(dx, dz) - Math.PI / 2;
+            s.phase += dt * (state.assaultActive ? 16 : 10);
+            s.mesh.position.y = Math.abs(Math.sin(s.phase)) * 0.14;
+          } else {
+            s.mesh.position.y = 0;
+            if (state.assaultActive) {
+              s.mesh.position.x += Math.sin(state.elapsedTime * 18 + s.phase) * 0.03;
+            }
+          }
+        }
+
+        const eStep = state.fpsPerfMode ? 3 : 1;
+        for (let i = 0; i < enemyAgents.length; i += eStep) {
+          const e = enemyAgents[i];
+          if (!e.alive) continue;
+          e.phase += dt * 3.8;
+          if (state.gateBroken && Math.abs(e.baseZ) < 6.5 && e.baseY < 1) {
+            const retreatX = e.baseX + 3.2;
+            e.mesh.position.x += (retreatX - e.mesh.position.x) * Math.min(1, dt * 2.5);
+          } else {
+            e.mesh.position.x = e.baseX + Math.sin(e.phase) * 0.14;
+          }
+          e.mesh.position.y = e.baseY + Math.abs(Math.cos(e.phase)) * 0.08;
+        }
+
+        if (state.mode === "cinematic") {
+          state.cineSceneTimer += dt;
+          updateCinematicCamera(dt);
+          if (state.cineSceneTimer >= state.cineSceneDuration) {
+            nextCinematicScene();
+          }
+        }
+      }
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        if (!state.lastTime) state.lastTime = now;
+        const dt = Math.min(0.05, Math.max(0.001, (now - state.lastTime) / 1000));
+        state.lastTime = now;
+
+        state.fpsAccumTime += dt;
+        state.fpsFrames += 1;
+        if (state.fpsAccumTime >= 0.5) {
+          const fps = Math.round(state.fpsFrames / state.fpsAccumTime);
+          if (els.fpsCounter) els.fpsCounter.textContent = `${fps} FPS`;
+          state.fpsAccumTime = 0;
+          state.fpsFrames = 0;
+        }
+
+        updateWorld(dt);
+        if (renderer && scene && camera) {
+          renderer.render(scene, camera);
+        }
+      }
+
+      window.onload = function () {
+        populateChapterSelects();
+        initThreeScene();
+        setupCameraAndMapClick();
+        bindUiEvents();
+        loadChapter(0, "title");
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TÜMSİTE 5. SINIF EĞLENEREK ÖĞREN</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+:root{--p:#806ce8;--pink:#e98cae;--ink:#39364f;--muted:#77748d}
+*{box-sizing:border-box}
+body{margin:0;font-family:Nunito,sans-serif;color:var(--ink);background:linear-gradient(130deg,#eee5ff,#ffe8f1,#e0f7ff);min-height:100vh}
+header{position:sticky;top:0;z-index:5;background:#ffffffed;box-shadow:0 3px 18px #6b5a9910;padding:13px 4%}
+.nav{max-width:1150px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{font-size:22px;font-weight:1000;color:var(--p)}
+nav{display:flex;gap:5px;flex-wrap:wrap}
+button{font-family:inherit;cursor:pointer}
+nav button{border:0;background:transparent;padding:10px 12px;border-radius:12px;font-weight:900;color:var(--ink)}
+nav button:hover{background:#eee9ff;color:var(--p)}
+main{width:min(1100px,93%);margin:28px auto 60px}
+.hidden{display:none!important}
+.hero{background:linear-gradient(120deg,#806ce8,#b18ae9,#ef9dc4);color:white;border-radius:27px;padding:40px 28px;box-shadow:0 15px 35px #806ce833}
+.hero h1{font-size:clamp(28px,5vw,43px);margin:0 0 12px}
+.hero p{line-height:1.7}
+.panel{background:#ffffffed;border:1px solid white;border-radius:22px;padding:22px;box-shadow:0 8px 25px #6554a511}
+.section{margin-top:30px}
+.heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.heading h2{margin:0 0 15px}
+.btn{display:inline-block;border:0;border-radius:12px;background:var(--p);color:white;padding:11px 16px;font-weight:900;text-decoration:none;margin:4px 2px}
+.btn.pink{background:var(--pink)}
+.btn.gray{background:#77748d}
+.btn.green{background:#42a987}
+.field{width:100%;padding:12px 14px;border:1px solid #ddd7ef;border-radius:12px;font:inherit;margin:7px 0 13px;background:white}
+label{font-weight:800;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{background:white;border:1px solid #eee8ff;border-radius:19px;padding:17px;display:flex;flex-direction:column;min-height:170px}
+.card h3{margin:5px 0}
+.card p{color:var(--muted);font-size:13px;line-height:1.5;flex:1}
+.tag{display:inline-block;width:max-content;background:#f0ebff;color:#715bd0;border-radius:30px;padding:5px 10px;font-size:11px;font-weight:900}
+.admin-badge{display:inline-block;background:#263c78;color:white;border-radius:20px;padding:4px 9px;font-size:11px;font-weight:1000;margin:3px}
+.search{width:100%;padding:13px;border:1px solid #ddd7ef;border-radius:12px;font:inherit;margin:12px 0}
+.notice{background:#f1edff;border-radius:13px;padding:13px;font-size:13px;line-height:1.6}
+.profile{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.avatar{width:100px;height:100px;border-radius:50%;object-fit:cover;background:#eee5ff;border:4px solid white}
+.dropzone{border:3px dashed #a995f3;border-radius:20px;padding:35px 18px;text-align:center;background:#f8f5ff;transition:.2s}
+.dropzone.drag{background:#e9e1ff;border-color:#7059db;transform:scale(1.01)}
+.dropzone strong{font-size:19px}
+.dropzone p{color:var(--muted)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+.filter{border:0;border-radius:30px;padding:9px 14px;background:white;font-weight:900;color:var(--ink)}
+.filter.active{background:var(--p);color:white}
+.icon-picker{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.icon-choice{font-size:24px;padding:8px 11px;border:2px solid #e5def7;border-radius:12px;background:white}
+.icon-choice.selected{border-color:var(--p);background:#eee8ff}
+.group-icon,.game-icon{font-size:38px;margin-bottom:6px}
+.friend-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #eee;flex-wrap:wrap}
+footer{text-align:center;padding:25px;color:var(--muted)}
+.modal{position:fixed;inset:0;z-index:20;background:#211b39cc;display:flex;align-items:center;justify-content:center;padding:15px}
+.modal-box{background:white;width:min(900px,100%);max-height:90vh;overflow:auto;border-radius:20px;padding:20px}
+.modal-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.member-pill{display:inline-flex;align-items:center;gap:7px;background:#f1edff;padding:8px 12px;border-radius:20px;margin:4px;font-size:13px;font-weight:800}
+#gameFrame{width:100%;height:65vh;border:1px solid #ddd;border-radius:12px;background:white}
+.empty{padding:20px;text-align:center;color:var(--muted);background:#ffffffaa;border-radius:14px}
+@media(max-width:750px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.grid{grid-template-columns:1fr}.hero{padding:28px 20px}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="nav">
+<div class="logo">✨ TÜMSİTE</div>
+<nav>
+<button onclick="page('home')">Ana Sayfa</button>
+<button onclick="page('games')">Oyunlar</button>
+<button onclick="page('community')">🌍 Topluluk</button>
+<button onclick="page('friends')">🤝 Arkadaşlar</button>
+<button onclick="page('profile')">🖼️ Profilim</button>
+<button onclick="page('reports')">🚩 Şikâyetler</button>
+<button id="communityDevNav" class="hidden" onclick="page('communityDev')">🕹️ Topluluk Geliştirici</button>
+<button id="developerNav" class="hidden" onclick="page('developer')">🧑‍💻 Geliştirici</button>
+<button id="adminNav" class="hidden" onclick="page('admin')">🛡️ Admin</button>
+</nav>
+</div>
+</header>
+
+<main>
+
+<section id="home" class="page">
+<div class="hero">
+<h1>Öğrenmek hiç bu kadar eğlenceli olmamıştı! 🎉</h1>
+<p>Oyunları keşfet, arkadaşlarınla tanış, topluluğa katıl ve kendi grubunu kur!</p>
+<button class="btn" style="background:white;color:#806ce8" onclick="page('games')">🎮 Oyunlara Git</button>
+<button class="btn" style="background:white;color:#806ce8" onclick="page('community')">🌍 Topluluğa Git</button>
+</div>
+<section class="section panel">
+<h2>🌟 TÜMSİTE'ye Hoş Geldin!</h2>
+<p>Oyun oyna, topluluklara katıl, kendi grubunu oluştur ve oyunlarını herkesle paylaş!</p>
+</section>
+</section>
+
+<section id="games" class="page hidden">
+<h2>🎮 Oyun Kütüphanesi</h2>
+<input id="gameSearch" class="search" placeholder="Oyun ara..." oninput="renderGames()">
+<div id="gameGrid" class="grid"></div>
+</section>
+
+<section id="community" class="page hidden">
+<div class="heading">
+<h2>🌍 Topluluk</h2>
+<button class="btn" onclick="showCreateGroup()">➕ Grup Kur</button>
+</div>
+
+<div class="panel">
+<h3>🎮 Toplulukla Oyun Paylaş</h3>
+<p>Oyununu bir gruba bağlamadan doğrudan topluluğa ekleyebilirsin.</p>
+<div id="dropzone" class="dropzone">
+<div style="font-size:40px">📥</div>
+<strong>HTML oyun dosyanı buraya sürükle!</strong>
+<p>İndirilenler klasöründen .html dosyasını tutup bu alana bırak.</p>
+<label class="btn" for="htmlFile">Dosya Seç</label>
+<input id="htmlFile" type="file" accept=".html,text/html" hidden>
+<p id="fileName">Henüz dosya seçilmedi.</p>
+</div>
+<label>Oyun adı</label>
+<input id="uploadName" class="field" maxlength="60" placeholder="Oyunun adı">
+<label>Açıklama</label>
+<textarea id="uploadDescription" class="field" maxlength="300" rows="3" placeholder="Oyunu tanıt..."></textarea>
+<label>Kategori</label>
+<select id="uploadCategory" class="field">
+<option>Matematik</option><option>Türkçe</option><option>Eğlence</option><option>Diğer</option>
+</select>
+<label>Oyun simgesi</label>
+<div id="gameIconPicker" class="icon-picker"></div>
+<p>Seçilen simge: <strong id="selectedGameIcon">🎮</strong></p>
+<button class="btn" onclick="uploadGame()">🚀 Topluluğa Oyun Ekle</button>
+<p id="uploadMessage" aria-live="polite"></p>
+<div class="notice">Bu demo sürümünde oyunlar tarayıcıda saklanır. Yalnızca güvendiğin HTML dosyalarını ekle.</div>
+</div>
+
+<section class="section">
+<div class="heading"><h2>👥 Topluluk Grupları</h2><button class="btn" onclick="showCreateGroup()">Yeni Grup Oluştur</button></div>
+<div class="filters" id="groupFilters">
+<button class="filter active" onclick="setGroupFilter('Tümü',this)">Tümü</button>
+<button class="filter" onclick="setGroupFilter('public',this)">🌍 Herkese Açık</button>
+<button class="filter" onclick="setGroupFilter('private',this)">🔒 Özel</button>
+</div>
+<input id="groupSearch" class="search" placeholder="Grup ara..." oninput="renderGroups()">
+<div id="groups" class="grid"></div>
+<p id="emptyGroups" class="empty">Henüz grup kurulmamış.</p>
+</section>
+
+<section class="section">
+<h2>🕹️ Toplulukta Paylaşılan Oyunlar</h2>
+<input id="communitySearch" class="search" placeholder="Topluluk oyunlarında ara..." oninput="renderUploadedGames()">
+<div class="filters" id="gameFilters">
+<button class="filter active" onclick="setGameFilter('Tümü',this)">Tümü</button>
+<button class="filter" onclick="setGameFilter('Matematik',this)">➗ Matematik</button>
+<button class="filter" onclick="setGameFilter('Türkçe',this)">📚 Türkçe</button>
+<button class="filter" onclick="setGameFilter('Eğlence',this)">🎉 Eğlence</button>
+<button class="filter" onclick="setGameFilter('Diğer',this)">🌟 Diğer</button>
+</div>
+<div id="uploadedGames" class="grid"></div>
+<p id="emptyUploads" class="empty">Henüz oyun paylaşılmamış.</p>
+</section>
+<section class="section panel">
+<h2>📨 Grup Katılma İsteklerim</h2>
+<div id="myJoinRequests"></div>
+</section>
+</section>
+
+<section id="communityDev" class="page hidden">
+<h2>🕹️ Topluluk Geliştirici Paneli</h2>
+<div class="panel">
+<h3>🎮 Oyunlarım</h3>
+<p>Yalnızca kendi yüklediğin oyunları yönetebilirsin.</p>
+<div id="myDeveloperGames" class="grid"></div>
+<p id="myDeveloperEmpty" class="empty">Henüz oyun yüklememişsin.</p>
+</div>
+<div class="panel section">
+<h3>⭐ Geliştirici İstatistiklerim</h3>
+<p id="myDeveloperStats"></p>
+</div>
+</section>
+
+<section id="friends" class="page hidden">
+<h2>🤝 Arkadaş Sistemi</h2>
+<div class="panel">
+<label>Arkadaşının kullanıcı adı</label>
+<input id="friendName" class="field" maxlength="20" placeholder="Kullanıcı adı">
+<button class="btn" onclick="addFriend()">Arkadaşlık isteği gönder</button>
+<p id="friendMessage"></p>
+</div>
+<section class="section panel"><h3>📨 Gönderdiğim İstekler</h3><div id="requests"></div></section>
+<section class="section panel"><h3>⭐ Arkadaşlarım</h3><div id="friendList"></div></section>
+</section>
+
+<section id="profile" class="page hidden">
+<h2>🖼️ Profilim</h2>
+<div class="panel">
+<div class="profile">
+<img id="avatarPreview" class="avatar" alt="Profil fotoğrafı">
+<div><h2 id="profileName">Misafir</h2><p id="bioPreview"></p><div id="profileBadge"></div></div>
+</div>
+<hr style="border:0;border-top:1px solid #eee;margin:20px 0">
+<label>Kullanıcı adı</label>
+<input id="myName" class="field" maxlength="20" placeholder="Kullanıcı adın">
+<label>Hakkımda</label>
+<textarea id="myBio" class="field" maxlength="160" rows="3"></textarea>
+<label>Profil fotoğrafı</label>
+<input id="avatarFile" class="field" type="file" accept="image/png,image/jpeg,image/webp">
+<button class="btn" onclick="saveProfile()">Profili Kaydet</button>
+<p id="profileMessage"></p>
+</div>
+</section>
+
+<section id="developer" class="page hidden">
+<h2>🧑‍💻 KUMZEY Geliştirici Paneli</h2>
+<div class="panel">
+<h3>🎮 Ana Oyunları Güncelle</h3>
+<label>Güncellenecek oyun</label>
+<select id="devGameSelect" class="field"></select>
+<label>Yeni HTML oyun dosyası</label>
+<input id="devGameFile" class="field" type="file" accept=".html,text/html">
+<button class="btn" onclick="updateDeveloperGame()">🔄 Oyunu Güncelle</button>
+<p id="devUpdateMessage"></p>
+</div>
+</section>
+
+<section id="admin" class="page hidden">
+<h2>🛡️ Admin Paneli</h2>
+
+<div class="panel">
+<h3>👑 Admin Yönetimi</h3>
+<p>Yalnızca KUMZEY kullanıcıları admin yapabilir veya adminliği kaldırabilir.</p>
+<div class="notice">
+<strong>➕ Yeni Admin Ekle</strong>
+<p>Admin yapmak istediğin kullanıcının kullanıcı adını yaz. Kullanıcı adı henüz kayıtlı olmasa bile listeye eklenebilir.</p>
+<input id="adminNewUser" class="field" maxlength="20" placeholder="Admin yapılacak kullanıcı adı">
+<button class="btn green" onclick="addAdminUser()">🛡️ Admin Yap</button>
+<p id="adminUserMessage" aria-live="polite"></p>
+</div>
+<h3>👥 Kullanıcı ve Admin Listesi</h3>
+<div id="adminUserList"></div>
+</div>
+
+<!-- YENİ: ADMIN OYUN YÜKLEME ALANI -->
+<div class="panel section">
+<h3>🎮 Yeni Geliştirici Oyunu Yükle</h3>
+<p>Bu bölümden yalnızca adminler yeni oyun ekleyebilir.</p>
+
+<label>Oyun adı</label>
+<input id="adminGameName" class="field" maxlength="60" placeholder="Oyunun adı">
+
+<label>Oyun açıklaması</label>
+<textarea id="adminGameDescription" class="field" maxlength="300" rows="3" placeholder="Oyunun açıklaması"></textarea>
+
+<label>Kategori</label>
+<select id="adminGameCategory" class="field">
+<option>Matematik</option>
+<option>Türkçe</option>
+<option>Eğlence</option>
+<option>Diğer</option>
+</select>
+
+<label>Oyun simgesi</label>
+<select id="adminGameIcon" class="field">
+<option>🎮</option><option>⚽</option><option>🚀</option>
+<option>🧠</option><option>🏰</option><option>🤖</option>
+<option>🎯</option><option>🌟</option><option>🧩</option>
+<option>🚂</option><option>🧊</option><option>🎣</option>
+</select>
+
+<label>HTML oyun dosyası (en fazla 1 MB)</label>
+<input id="adminGameFile" class="field" type="file" accept=".html,text/html">
+
+<button class="btn green" onclick="addAdminGame()">➕ Oyunu Yükle</button>
+<p id="adminGameMessage" aria-live="polite"></p>
+
+<div class="notice">
+Admin oyunları Oyunlar sayfasında otomatik görünür. Yalnızca güvendiğin HTML dosyalarını yükle.
+</div>
+
+<h3>📚 Adminin Yüklediği Oyunlar</h3>
+<div id="adminDeveloperGameList" class="grid"></div>
+</div>
+
+<div class="panel section">
+<h3>🚩 Topluluk Şikâyetlerini İncele</h3>
+<div id="adminReportList"></div>
+<button class="btn gray" onclick="renderAdminReports()">Şikâyetleri Yenile</button>
+</div>
+</section>
+
+<section id="reports" class="page hidden">
+<h2>🚩 Şikâyetler</h2>
+<div class="panel">
+<p>Toplulukta uygunsuz olduğunu düşündüğün oyunları şikâyet edebilirsin.</p>
+<div id="reportList"></div>
+</div>
+</section>
+
+</main>
+<footer>TÜMSİTE 5. SINIF EĞLENEREK ÖĞREN ✨</footer>
+
+<div id="createGroupModal" class="modal hidden">
+<div class="modal-box">
+<div class="modal-top"><h2>➕ Yeni Grup Oluştur</h2><button class="btn pink" onclick="closeModal('createGroupModal')">Kapat ✖</button></div>
+<label>Grup adı</label><input id="newGroupName" class="field" maxlength="35">
+<label>Grup açıklaması</label><textarea id="newGroupDescription" class="field" maxlength="180"></textarea>
+<label>Grup simgesi</label><div id="groupIconPicker" class="icon-picker"></div>
+<p>Seçilen simge: <strong id="selectedGroupIcon">🎮</strong></p>
+<label>Grup türü</label>
+<select id="groupPrivacy" class="field"><option value="public">🌍 Herkese Açık</option><option value="private">🔒 Özel</option></select>
+<button class="btn" onclick="createCommunityGroup()">Grubu Oluştur 🚀</button>
+<p id="groupMessage"></p>
+</div>
+</div>
+
+<div id="groupDetailModal" class="modal hidden">
+<div class="modal-box">
+<div class="modal-top"><h2 id="detailGroupTitle">Grup</h2><button class="btn pink" onclick="closeModal('groupDetailModal')">Kapat ✖</button></div>
+<div id="groupDetailContent"></div>
+</div>
+</div>
+
+<div id="gameModal" class="modal hidden">
+<div class="modal-box">
+<div class="modal-top"><strong id="modalTitle">Oyun</strong><button class="btn pink" onclick="closeGame()">Kapat ✖</button></div>
+<iframe id="gameFrame" sandbox="allow-scripts" title="Oyun önizlemesi"></iframe>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+const games=[
+["Fatih'in Emri – İstanbul'un Fethi","1453_i_stanbul_un_fethi_fatih_in_emri_3d (3).html","Türkçe","🏰"],
+["Doors Matematik Oteli","doors_matematik_oteli_3d_fps (2) - Kopya.html","Matematik","🚪"],
+["NiceCity Açı Treni","NiceCity_Aci_Treni (1) (4) - Kopya.html","Matematik","🚂"],
+["Kırmızı Işık, Yeşil Işık – Açı Oyunu","Kırmızı Işık, Yeşil Işık – Açı Oyunu (3) (1) - Kopya.html","Matematik","🚦"],
+["Matematik Antrenmanı","mat_akm_nisan_antrenmani (1)(1) (1) - Kopya.html","Matematik","➗"],
+["Büyük Sınav","buyuk_sinav_tum_okul (2) - Kopya.html","Matematik","📝"],
+["Buzulda Hayatta Kalma","Buzul_Hayatta_Kalma_-_Gelişmiş_Sürüm_3D (1) - Kopya.html","Matematik","🧊"],
+["Nasıl Balık Tutulur?","nas_l_bal_k_tutulur_3d_bal_k_av.html","Matematik","🎣"],
+["3D Futbol Penaltı","3d_futbol_penalt_rastgele_eventler_3d_final_sahnesi (4).html","Matematik","⚽"],
+["Nova AI Sesli Asistan","nova_ai_sesli_yapay_zeka_asistan (6).html","Matematik","🤖"]
+];
+
+const icons=["🎮","⚽","🚀","🔥","👑","🐉","🧠","🎯","🌈","💎","🏆","🦊","🚂","🤖","🌟","🎨","🧩","🐱","🦁","🍀","🌍","🎲","🛸","🏰"];
+
+function read(k,f){
+ try{return JSON.parse(localStorage.getItem(k))??f}
+ catch{return f}
+}
+function save(k,v){
+ try{
+  localStorage.setItem(k,JSON.stringify(v));
+  return true;
+ }catch{
+  alert("Tarayıcı depolama alanı dolmuş olabilir.");
+  return false;
+ }
+}
+
+let profile=read("tum_profile",{name:"",bio:"",avatar:""});
+let communityGroups=read("tum_community_groups",[]);
+let joinRequests=read("tum_join_requests",[]);
+let uploadedGames=read("tum_uploaded_games",[]);
+let developerUpdates=read("tum_developer_updates",{});
+let gamePlays=read("tum_game_plays",{});
+let friends=read("tum_friends",[]);
+let requests=read("tum_requests",[]);
+let reports=read("tum_reports",[]);
+let registeredUsers=read("tum_registered_users",[]);
+let adminUsers=read("tum_admin_users",["KUMZEY"]);
+
+/* YENİ: Admin oyunlarını yükle */
+let adminDeveloperGames=read("tum_admin_games",[]);
+
+if(!Array.isArray(adminDeveloperGames))adminDeveloperGames=[];
+if(!Array.isArray(registeredUsers))registeredUsers=[];
+if(!Array.isArray(adminUsers))adminUsers=[];
+
+if(!adminUsers.some(n=>String(n).trim().toLocaleUpperCase("tr-TR")==="KUMZEY")){
+ adminUsers.unshift("KUMZEY");
+}
+
+adminUsers=adminUsers.map(n=>String(n).trim()).filter(Boolean);
+save("tum_admin_users",adminUsers);
+
+let selectedGroupIcon="🎮",selectedGameIcon="🎮";
+let selectedGroupFilter="Tümü",selectedGameFilter="Tümü";
+let selectedFile=null,currentGameUrl=null,activeGroupId=null;
+
+function currentUser(){return profile.name||"Misafir"}
+
+function isMainAdmin(){
+ return currentUser().trim().toLocaleUpperCase("tr-TR")==="KUMZEY";
+}
+
+function isAdmin(){
+ return adminUsers.some(n=>
+  String(n).trim().toLocaleLowerCase("tr-TR")===
+  currentUser().trim().toLocaleLowerCase("tr-TR")
+ );
+}
+
+function isUserAdmin(name){
+ return adminUsers.some(n=>
+  String(n).trim().toLocaleLowerCase("tr-TR")===
+  String(name).trim().toLocaleLowerCase("tr-TR")
+ );
+}
+
+function badge(name){
+ return isUserAdmin(name)?'<span class="admin-badge">🛡️ ADMIN</span>':"";
+}
+
+function refreshAdmin(){
+ const admin=isAdmin(),main=isMainAdmin();
+ $("adminNav").classList.toggle("hidden",!admin);
+ $("developerNav").classList.toggle("hidden",!main);
+ $("communityDevNav").classList.toggle("hidden",!profile.name);
+ if(main)renderDeveloperSelect();
+ if(admin)renderAdminUsers();
+}
+
+function page(id){
+ if(["admin","developer"].includes(id)&&!isAdmin()){
+  alert("Bu bölüm için yetkin yok.");
+  return;
+ }
+ if(id==="developer"&&!isMainAdmin()){
+  alert("Bu bölüm yalnızca KUMZEY'e açıktır.");
+  return;
+ }
+ if(id==="communityDev"&&!profile.name){
+  alert("Önce profil oluştur.");
+  page("profile");
+  return;
+ }
+ document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));
+ $(id).classList.remove("hidden");
+ if(id==="profile")showProfile();
+ if(id==="community"){renderGroups();renderUploadedGames();renderMyJoinRequests()}
+ if(id==="communityDev")renderCommunityDeveloper();
+ if(id==="friends")renderFriends();
+ if(id==="reports")renderReports();
+ if(id==="developer")renderDeveloperSelect();
+ if(id==="admin"){
+  renderAdminUsers();
+  renderAdminReports();
+  renderAdminDeveloperGames();
+ }
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function closeModal(id){$(id).classList.add("hidden")}
+
+function createIconPicker(elementId,selected,callback){
+ const area=$(elementId);
+ area.replaceChildren();
+ icons.forEach(icon=>{
+  const b=document.createElement("button");
+  b.type="button";
+  b.className="icon-choice"+(icon===selected?" selected":"");
+  b.textContent=icon;
+  b.onclick=()=>{
+   callback(icon);
+   createIconPicker(elementId,icon,callback);
+  };
+  area.append(b);
+ });
+}
+
+function chooseGroupIcon(icon){
+ selectedGroupIcon=icon;
+ $("selectedGroupIcon").textContent=icon;
+}
+
+function chooseGameIcon(icon){
+ selectedGameIcon=icon;
+ $("selectedGameIcon").textContent=icon;
+}
+
+function showCreateGroup(){
+ if(!profile.name){
+  alert("Önce Profilim bölümünden kullanıcı adı oluştur.");
+  page("profile");
+  return;
+ }
+ $("newGroupName").value="";
+ $("newGroupDescription").value="";
+ $("groupMessage").textContent="";
+ selectedGroupIcon="🎮";
+ $("selectedGroupIcon").textContent="🎮";
+ createIconPicker("groupIconPicker","🎮",chooseGroupIcon);
+ $("createGroupModal").classList.remove("hidden");
+}
+
+function createCommunityGroup(){
+ const name=$("newGroupName").value.trim();
+ const description=$("newGroupDescription").value.trim();
+ const privacy=$("groupPrivacy").value;
+
+ if(!name){
+  $("groupMessage").textContent="Grup adı yazmalısın.";
+  return;
+ }
+ if(communityGroups.some(g=>g.name.toLowerCase()===name.toLowerCase())){
+  $("groupMessage").textContent="Bu isimde grup zaten var.";
+  return;
+ }
+
+ communityGroups.unshift({
+  id:Date.now(),name,description,icon:selectedGroupIcon,
+  privacy,owner:currentUser(),members:[currentUser()]
+ });
+
+ save("tum_community_groups",communityGroups);
+ closeModal("createGroupModal");
+ renderGroups();
+ alert("Grubun oluşturuldu!");
+}
+
+function setGroupFilter(filter,button){
+ selectedGroupFilter=filter;
+ document.querySelectorAll("#groupFilters .filter").forEach(b=>b.classList.remove("active"));
+ button.classList.add("active");
+ renderGroups();
+}
+
+function renderGroups(){
+ const area=$("groups");
+ if(!area)return;
+ area.replaceChildren();
+
+ const q=$("groupSearch").value.toLocaleLowerCase("tr-TR");
+ const list=communityGroups.filter(g=>
+  (selectedGroupFilter==="Tümü"||g.privacy===selectedGroupFilter)&&
+  (g.name+" "+g.description).toLocaleLowerCase("tr-TR").includes(q)
+ );
+
+ $("emptyGroups").classList.toggle("hidden",list.length>0);
+
+ list.forEach(g=>{
+  const card=document.createElement("article");
+  card.className="card";
+
+  const icon=document.createElement("div");
+  icon.className="group-icon";
+  icon.textContent=g.icon;
+
+  const title=document.createElement("h3");
+  title.textContent=g.name;
+
+  const desc=document.createElement("p");
+  desc.textContent=g.description||"Açıklama eklenmemiş.";
+
+  const tag=document.createElement("span");
+  tag.className="tag";
+  tag.textContent=g.privacy==="public"?"🌍 Herkese Açık":"🔒 Özel Grup";
+
+  const owner=document.createElement("p");
+  owner.textContent="Kurucu: "+g.owner;
+
+  const count=document.createElement("p");
+  count.textContent="👥 "+g.members.length+" üye";
+
+  const open=document.createElement("button");
+  open.className="btn";
+  open.textContent="Grubu Gör";
+  open.onclick=()=>openGroup(g.id);
+
+  const join=document.createElement("button");
+
+  if(g.members.includes(currentUser())){
+   join.className="btn green";
+   join.textContent="✓ Katıldın";
+   join.disabled=true;
+  }else if(g.privacy==="public"){
+   join.className="btn green";
+   join.textContent="Gruba Katıl";
+   join.onclick=()=>joinPublicGroup(g.id);
+  }else{
+   const pending=joinRequests.some(r=>r.groupId===g.id&&r.user===currentUser());
+   join.className="btn pink";
+   join.textContent=pending?"İstek Gönderildi":"Katılma İsteği Gönder";
+   join.disabled=pending;
+   join.onclick=()=>requestPrivateGroup(g.id);
+  }
+
+  card.append(icon,title,tag,desc,owner,count,open,join);
+  area.append(card);
+ });
+}
+
+function joinPublicGroup(id){
+ if(!profile.name){alert("Önce profil oluştur.");return}
+ const g=communityGroups.find(x=>x.id===id);
+ if(g&&!g.members.includes(currentUser()))g.members.push(currentUser());
+ save("tum_community_groups",communityGroups);
+ renderGroups();
+}
+
+function requestPrivateGroup(id){
+ if(!profile.name){alert("Önce profil oluştur.");return}
+ const g=communityGroups.find(x=>x.id===id);
+ if(!g)return;
+ if(joinRequests.some(r=>r.groupId===id&&r.user===currentUser()))return;
+
+ joinRequests.push({
+  id:Date.now(),groupId:id,groupName:g.name,user:currentUser()
+ });
+
+ save("tum_join_requests",joinRequests);
+ renderGroups();
+ renderMyJoinRequests();
+}
+
+function renderMyJoinRequests(){
+ const area=$("myJoinRequests");
+ if(!area)return;
+ area.replaceChildren();
+
+ const mine=joinRequests.filter(r=>r.user===currentUser());
+
+ if(!mine.length){
+  area.textContent="Bekleyen katılma isteğin yok.";
+  return;
+ }
+
+ mine.forEach(r=>{
+  const p=document.createElement("p");
+  p.textContent="🔒 "+r.groupName+" — İstek gönderildi";
+  area.append(p);
+ });
+}
+
+function openGroup(id){
+ const g=communityGroups.find(x=>x.id===id);
+ if(!g)return;
+ activeGroupId=id;
+
+ $("detailGroupTitle").textContent=g.icon+" "+g.name;
+
+ const area=$("groupDetailContent");
+ area.replaceChildren();
+
+ const p=document.createElement("p");
+ p.textContent=g.description||"Açıklama yok.";
+
+ const owner=document.createElement("p");
+ owner.textContent="👑 Kurucu: "+g.owner;
+
+ const count=document.createElement("p");
+ count.textContent="👥 Üye: "+g.members.length;
+
+ area.append(p,owner,count);
+
+ g.members.forEach(n=>{
+  const pill=document.createElement("span");
+  pill.className="member-pill";
+  pill.textContent="👤 "+n;
+  area.append(pill);
+ });
+
+ if(g.owner===currentUser()){
+  const iconBtn=document.createElement("button");
+  iconBtn.className="btn";
+  iconBtn.textContent="Simgesini Değiştir";
+  iconBtn.onclick=()=>{
+   const v=prompt("Yeni simge:\n"+icons.join(" "));
+   if(icons.includes(v)){
+    g.icon=v;
+    save("tum_community_groups",communityGroups);
+    renderGroups();
+    openGroup(id);
+   }
+  };
+
+  const select=document.createElement("select");
+  select.className="field";
+  select.innerHTML='<option value="public">Herkese Açık</option><option value="private">Özel</option>';
+  select.value=g.privacy;
+
+  const saveBtn=document.createElement("button");
+  saveBtn.className="btn";
+  saveBtn.textContent="Gizliliği Kaydet";
+  saveBtn.onclick=()=>{
+   g.privacy=select.value;
+   save("tum_community_groups",communityGroups);
+   renderGroups();
+   openGroup(id);
+  };
+
+  area.append(iconBtn,select,saveBtn);
+
+  joinRequests.filter(r=>r.groupId===id).forEach(r=>{
+   const row=document.createElement("div");
+   row.className="friend-row";
+
+   const label=document.createElement("strong");
+   label.textContent=r.user;
+
+   const yes=document.createElement("button");
+   yes.className="btn green";
+   yes.textContent="Kabul Et";
+   yes.onclick=()=>{
+    if(!g.members.includes(r.user))g.members.push(r.user);
+    joinRequests=joinRequests.filter(x=>x.id!==r.id);
+    save("tum_community_groups",communityGroups);
+    save("tum_join_requests",joinRequests);
+    openGroup(id);
+    renderGroups();
+   };
+
+   const no=document.createElement("button");
+   no.className="btn pink";
+   no.textContent="Reddet";
+   no.onclick=()=>{
+    joinRequests=joinRequests.filter(x=>x.id!==r.id);
+    save("tum_join_requests",joinRequests);
+    openGroup(id);
+   };
+
+   row.append(label,yes,no);
+   area.append(row);
+  });
+ }
+
+ $("groupDetailModal").classList.remove("hidden");
+}
+
+/* OYUN KÜTÜPHANESİ */
+function renderGames(){
+ const q=$("gameSearch").value.toLocaleLowerCase("tr-TR");
+ const area=$("gameGrid");
+ area.replaceChildren();
+
+ games.filter(g=>g[0].toLocaleLowerCase("tr-TR").includes(q)).forEach(g=>{
+  const card=document.createElement("article");
+  card.className="card";
+
+  const icon=document.createElement("div");
+  icon.className="game-icon";
+  icon.textContent=g[3];
+
+  const tag=document.createElement("span");
+  tag.className="tag";
+  tag.textContent=g[2];
+
+  const title=document.createElement("h3");
+  title.textContent=g[0];
+
+  const link=document.createElement("a");
+  link.className="btn";
+  link.textContent="▶ Oyunu Aç";
+
+  if(developerUpdates[g[1]]){
+   link.href="#";
+   link.onclick=e=>{
+    e.preventDefault();
+    openGame({name:g[0],icon:g[3],html:developerUpdates[g[1]]},false);
+   };
+  }else{
+   link.href=encodeURI(g[1]);
+   link.target="_blank";
+   link.rel="noopener noreferrer";
+  }
+
+  card.append(icon,tag,title,link);
+  area.append(card);
+ });
+
+ /* YENİ: Admin oyunları da oyun aramasında göster */
+ adminDeveloperGames
+  .filter(g=>g.name.toLocaleLowerCase("tr-TR").includes(q))
+  .forEach(g=>{
+   const card=document.createElement("article");
+   card.className="card";
+
+   const icon=document.createElement("div");
+   icon.className="game-icon";
+   icon.textContent=g.icon;
+
+   const tag=document.createElement("span");
+   tag.className="tag";
+   tag.textContent=g.category+" · Admin Oyunu";
+
+   const title=document.createElement("h3");
+   title.textContent=g.name;
+
+   const desc=document.createElement("p");
+   desc.textContent=g.desc;
+
+   const play=document.createElement("button");
+   play.className="btn";
+   play.textContent="▶ Oyunu Aç";
+   play.onclick=()=>openGame(g,false);
+
+   card.append(icon,tag,title,desc,play);
+   area.append(card);
+  });
+}
+
+/* TOPLULUK OYUN YÜKLEME */
+function selectHTMLFile(file){
+ if(!file)return;
+ if(!file.name.toLowerCase().endsWith(".html")){
+  $("uploadMessage").textContent="Yalnızca HTML dosyası seçebilirsin.";
+  return;
+ }
+ if(file.size>5*1024*1024){
+  $("uploadMessage").textContent="Dosya en fazla 5 MB olabilir.";
+  return;
+ }
+ selectedFile=file;
+ $("fileName").textContent="📄 "+file.name;
+ $("uploadMessage").textContent="Dosya hazır!";
+}
+
+$("htmlFile").addEventListener("change",e=>selectHTMLFile(e.target.files[0]));
+
+const drop=$("dropzone");
+
+["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{
+ e.preventDefault();
+ drop.classList.add("drag");
+}));
+
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{
+ e.preventDefault();
+ drop.classList.remove("drag");
+}));
+
+drop.addEventListener("drop",e=>selectHTMLFile(e.dataTransfer.files[0]));
+
+function uploadGame(){
+ const name=$("uploadName").value.trim();
+ const desc=$("uploadDescription").value.trim();
+
+ if(!profile.name){
+  $("uploadMessage").textContent="Önce profil oluştur.";
+  return;
+ }
+ if(!name||!desc||!selectedFile){
+  $("uploadMessage").textContent="Oyun adı, açıklama ve HTML dosyası gerekli.";
+  return;
+ }
+
+ const reader=new FileReader();
+
+ reader.onload=()=>{
+  uploadedGames.unshift({
+   id:Date.now(),name,desc,
+   category:$("uploadCategory").value,
+   icon:selectedGameIcon,owner:currentUser(),
+   html:reader.result,plays:0,playedBy:[]
+  });
+
+  save("tum_uploaded_games",uploadedGames);
+
+  $("uploadName").value="";
+  $("uploadDescription").value="";
+  $("htmlFile").value="";
+  selectedFile=null;
+  $("fileName").textContent="Henüz dosya seçilmedi.";
+  $("uploadMessage").textContent="Oyun topluluğa eklendi!";
+
+  selectedGameIcon="🎮";
+  $("selectedGameIcon").textContent="🎮";
+  createIconPicker("gameIconPicker","🎮",chooseGameIcon);
+
+  renderUploadedGames();
+  renderCommunityDeveloper();
+ };
+
+ reader.readAsText(selectedFile);
+}
+
+function setGameFilter(filter,button){
+ selectedGameFilter=filter;
+ document.querySelectorAll("#gameFilters .filter").forEach(b=>b.classList.remove("active"));
+ button.classList.add("active");
+ renderUploadedGames();
+}
+
+function renderUploadedGames(){
+ const area=$("uploadedGames");
+ if(!area)return;
+ area.replaceChildren();
+
+ const q=$("communitySearch").value.toLocaleLowerCase("tr-TR");
+
+ const list=uploadedGames.filter(g=>
+  (g.name+" "+g.desc+" "+g.owner).toLocaleLowerCase("tr-TR").includes(q)&&
+  (selectedGameFilter==="Tümü"||g.category===selectedGameFilter)
+ );
+
+ $("emptyUploads").classList.toggle("hidden",list.length>0);
+
+ list.forEach(g=>{
+  const card=document.createElement("article");
+  card.className="card";
+
+  const icon=document.createElement("div");
+  icon.className="game-icon";
+  icon.textContent=g.icon;
+
+  const title=document.createElement("h3");
+  title.textContent=g.name;
+
+  const desc=document.createElement("p");
+  desc.textContent=g.desc;
+
+  const owner=document.createElement("span");
+  owner.className="tag";
+  owner.textContent="Paylaşan: "+g.owner;
+
+  const adminMark=document.createElement("span");
+  adminMark.innerHTML=badge(g.owner);
+
+  const score=document.createElement("p");
+  score.textContent="▶ Oynanma: "+(g.plays||0)+" · ⭐ Puan: "+(g.plays||0);
+
+  const play=document.createElement("button");
+  play.className="btn";
+  play.textContent="▶ Oyunu Aç";
+  play.onclick=()=>openGame(g,true);
+
+  const report=document.createElement("button");
+  report.className="btn pink";
+  report.textContent="🚩 Şikâyet Et";
+  report.onclick=()=>reportGame(g);
+
+  card.append(icon,title,adminMark,desc,owner,score,play,report);
+  area.append(card);
+ });
+}
+
+/* OYUN AÇMA VE PUAN */
+function openGame(game,countPlay=false){
+ if(countPlay&&profile.name&&game.owner!==currentUser())awardPlay(game);
+ closeGame();
+
+ if(!game.html){
+  alert("Oyun dosyası bulunamadı.");
+  return;
+ }
+
+ currentGameUrl=URL.createObjectURL(
+  new Blob([game.html],{type:"text/html;charset=utf-8"})
+ );
+
+ $("modalTitle").textContent=game.icon+" "+game.name;
+ $("gameFrame").src=currentGameUrl;
+ $("gameModal").classList.remove("hidden");
+}
+
+function closeGame(){
+ $("gameFrame").src="about:blank";
+ $("gameModal").classList.add("hidden");
+
+ if(currentGameUrl){
+  URL.revokeObjectURL(currentGameUrl);
+  currentGameUrl=null;
+ }
+}
+
+function awardPlay(game){
+ const key=String(game.id);
+ const played=gamePlays[key]||[];
+ const user=currentUser();
+
+ if(played.some(x=>x.toLowerCase()===user.toLowerCase()))return;
+
+ played.push(user);
+ gamePlays[key]=played;
+ game.plays=played.length;
+ game.playedBy=played;
+
+ save("tum_game_plays",gamePlays);
+ save("tum_uploaded_games",uploadedGames);
+ renderUploadedGames();
+ renderCommunityDeveloper();
+}
+
+function editCommunityGame(id){
+ const g=uploadedGames.find(x=>x.id===id);
+
+ if(!g||g.owner!==currentUser()){
+  alert("Yalnızca kendi oyununu güncelleyebilirsin.");
+  return;
+ }
+
+ const name=prompt("Yeni oyun adı:",g.name);
+ if(name===null)return;
+
+ const desc=prompt("Yeni açıklama:",g.desc);
+ if(desc===null)return;
+
+ const picker=document.createElement("input");
+ picker.type="file";
+ picker.accept=".html,text/html";
+
+ picker.onchange=()=>{
+  const f=picker.files[0];
+  if(!f)return;
+
+  if(!f.name.toLowerCase().endsWith(".html")||f.size>5*1024*1024){
+   alert("En fazla 5 MB HTML dosyası seç.");
+   return;
+  }
+
+  const r=new FileReader();
+  r.onload=()=>{
+   g.name=name.trim()||g.name;
+   g.desc=desc.trim();
+   g.html=r.result;
+   g.updatedAt=Date.now();
+
+   save("tum_uploaded_games",uploadedGames);
+   renderUploadedGames();
+   renderCommunityDeveloper();
+   alert("Oyunun güncellendi!");
+  };
+  r.readAsText(f);
+ };
+
+ picker.click();
+}
+
+function deleteCommunityGame(id){
+ const g=uploadedGames.find(x=>x.id===id);
+
+ if(!g||g.owner!==currentUser()){
+  alert("Yalnızca kendi oyununu silebilirsin.");
+  return;
+ }
+
+ if(!confirm("Bu oyunu silmek istiyor musun?"))return;
+
+ uploadedGames=uploadedGames.filter(x=>x.id!==id);
+ save("tum_uploaded_games",uploadedGames);
+ renderUploadedGames();
+ renderCommunityDeveloper();
+}
+
+/* TOPLULUK GELİŞTİRİCİ PANELİ */
+function renderCommunityDeveloper(){
+ const area=$("myDeveloperGames");
+ if(!area)return;
+ area.replaceChildren();
+
+ const mine=uploadedGames.filter(g=>g.owner===currentUser());
+ $("myDeveloperEmpty").classList.toggle("hidden",mine.length>0);
+
+ let totalPlays=0;
+
+ mine.forEach(g=>{
+  totalPlays+=g.plays||0;
+
+  const card=document.createElement("article");
+  card.className="card";
+
+  const icon=document.createElement("div");
+  icon.className="game-icon";
+  icon.textContent=g.icon;
+
+  const title=document.createElement("h3");
+  title.textContent=g.name;
+
+  const stats=document.createElement("p");
+  stats.textContent="▶ "+(g.plays||0)+" oynanma · ⭐ "+(g.plays||0)+" puan";
+
+  const edit=document.createElement("button");
+  edit.className="btn";
+  edit.textContent="✏️ Oyunu Güncelle";
+  edit.onclick=()=>editCommunityGame(g.id);
+
+  const del=document.createElement("button");
+  del.className="btn pink";
+  del.textContent="🗑️ Oyunu Sil";
+  del.onclick=()=>deleteCommunityGame(g.id);
+
+  card.append(icon,title,stats,edit,del);
+  area.append(card);
+ });
+
+ $("myDeveloperStats").textContent=
+  "🎮 Oyun sayın: "+mine.length+
+  " · ▶ Toplam oynanma: "+totalPlays+
+  " · ⭐ Toplam puan: "+totalPlays;
+}
+
+/* KUMZEY ANA GELİŞTİRİCİ */
+function renderDeveloperSelect(){
+ const select=$("devGameSelect");
+ if(!select)return;
+ select.replaceChildren();
+
+ games.forEach(g=>{
+  const o=document.createElement("option");
+  o.value=g[1];
+  o.textContent=g[0];
+  select.append(o);
+ });
+}
+
+function updateDeveloperGame(){
+ if(!isMainAdmin()){
+  alert("Yalnızca KUMZEY bu işlemi yapabilir.");
+  return;
+ }
+
+ const f=$("devGameFile").files[0];
+
+ if(!f){
+  $("devUpdateMessage").textContent="Önce HTML dosyası seç.";
+  return;
+ }
+
+ if(!f.name.toLowerCase().endsWith(".html")||f.size>5*1024*1024){
+  $("devUpdateMessage").textContent="En fazla 5 MB HTML dosyası seç.";
+  return;
+ }
+
+ const r=new FileReader();
+
+ r.onload=()=>{
+  developerUpdates[$("devGameSelect").value]=r.result;
+  save("tum_developer_updates",developerUpdates);
+  $("devUpdateMessage").textContent="Oyun güncellendi!";
+  renderGames();
+ };
+
+ r.readAsText(f);
+}
+
+/* YENİ: ADMIN OYUN YÜKLEME */
+function addAdminGame(){
+ const message=$("adminGameMessage");
+
+ if(!isAdmin()){
+  message.textContent="⛔ Yalnızca adminler oyun yükleyebilir.";
+  return;
+ }
+
+ const name=$("adminGameName").value.trim();
+ const desc=$("adminGameDescription").value.trim();
+ const category=$("adminGameCategory").value;
+ const icon=$("adminGameIcon").value;
+ const file=$("adminGameFile").files[0];
+
+ if(!name||!desc||!file){
+  message.textContent="Oyun adı, açıklama ve HTML dosyası gerekli.";
+  return;
+ }
+
+ if(!file.name.toLowerCase().endsWith(".html")){
+  message.textContent="Yalnızca HTML dosyası yükleyebilirsin.";
+  return;
+ }
+
+ if(file.size>1024*1024){
+  message.textContent="Dosya en fazla 1 MB olabilir.";
+  return;
+ }
+
+ const reader=new FileReader();
+
+ reader.onload=()=>{
+  const newGame={
+   id:Date.now(),
+   name:name,
+   desc:desc,
+   category:category,
+   icon:icon,
+   owner:currentUser(),
+   html:reader.result,
+   plays:0
+  };
+
+  adminDeveloperGames.unshift(newGame);
+
+  if(!save("tum_admin_games",adminDeveloperGames)){
+   adminDeveloperGames.shift();
+   message.textContent="Depolama alanı dolu. Daha küçük bir HTML dosyası dene.";
+   return;
+  }
+
+  $("adminGameName").value="";
+  $("adminGameDescription").value="";
+  $("adminGameFile").value="";
+
+  message.textContent="✅ Yeni geliştirici oyunu başarıyla yüklendi!";
+
+  renderAdminDeveloperGames();
+  renderGames();
+ };
+
+ reader.onerror=()=>{
+  message.textContent="Dosya okunamadı.";
+ };
+
+ reader.readAsText(file);
+}
+
+/* YENİ: ADMIN OYUNLARINI LİSTELE */
+function renderAdminDeveloperGames(){
+ const area=$("adminDeveloperGameList");
+ if(!area)return;
+
+ area.replaceChildren();
+
+ if(!isAdmin()){
+  area.textContent="Bu alan yalnızca adminlere açıktır.";
+  return;
+ }
+
+ if(!adminDeveloperGames.length){
+  area.textContent="Henüz admin oyunu yüklenmemiş.";
+  return;
+ }
+
+ adminDeveloperGames.forEach(game=>{
+  const card=document.createElement("article");
+  card.className="card";
+
+  const icon=document.createElement("div");
+  icon.className="game-icon";
+  icon.textContent=game.icon;
+
+  const title=document.createElement("h3");
+  title.textContent=game.name;
+
+  const category=document.createElement("span");
+  category.className="tag";
+  category.textContent=game.category;
+
+  const desc=document.createElement("p");
+  desc.textContent=game.desc;
+
+  const owner=document.createElement("p");
+  owner.textContent="Yükleyen: "+game.owner;
+
+  const play=document.createElement("button");
+  play.className="btn";
+  play.textContent="▶ Oyunu Aç";
+  play.onclick=()=>openGame(game,false);
+
+  const remove=document.createElement("button");
+  remove.className="btn pink";
+  remove.textContent="🗑️ Oyunu Sil";
+
+  remove.onclick=()=>{
+   if(!isAdmin()){
+    alert("Bu işlem yalnızca adminlere açıktır.");
+    return;
+   }
+
+   if(!confirm("Bu oyunu silmek istiyor musun?"))return;
+
+   adminDeveloperGames=adminDeveloperGames.filter(x=>x.id!==game.id);
+
+   save("tum_admin_games",adminDeveloperGames);
+
+   renderAdminDeveloperGames();
+   renderGames();
+  };
+
+  card.append(icon,title,category,desc,owner,play,remove);
+  area.append(card);
+ });
+}
+
+/* ADMİN YÖNETİMİ */
+function addAdminUser(){
+ const message=$("adminUserMessage");
+
+ if(!isMainAdmin()){
+  message.textContent="⛔ Yalnızca KUMZEY admin ekleyebilir.";
+  return;
+ }
+
+ const name=$("adminNewUser").value.trim();
+
+ if(!/^[a-zA-Z0-9_ğüşöçıİĞÜŞÖÇ ]{3,20}$/.test(name)){
+  message.textContent="Kullanıcı adı 3-20 karakter olmalı.";
+  return;
+ }
+
+ if(name.toLocaleUpperCase("tr-TR")==="KUMZEY"){
+  message.textContent="KUMZEY zaten ana admin.";
+  return;
+ }
+
+ if(isUserAdmin(name)){
+  message.textContent="Bu kullanıcı zaten admin.";
+  return;
+ }
+
+ if(!registeredUsers.some(n=>
+  String(n).trim().toLocaleLowerCase("tr-TR")===
+  name.toLocaleLowerCase("tr-TR")
+ )){
+  registeredUsers.push(name);
+ }
+
+ adminUsers.push(name);
+
+ save("tum_registered_users",registeredUsers);
+ save("tum_admin_users",adminUsers);
+
+ $("adminNewUser").value="";
+ message.textContent="✅ "+name+" başarıyla admin yapıldı.";
+
+ renderAdminUsers();
+ renderUploadedGames();
+ refreshAdmin();
+}
+
+function renderAdminUsers(){
+ const area=$("adminUserList");
+ if(!area)return;
+
+ area.replaceChildren();
+
+ if(!isMainAdmin()){
+  area.textContent="Bu işlemi yalnızca KUMZEY yapabilir.";
+  return;
+ }
+
+ const allUsers=[
+  ...new Set([
+   ...registeredUsers,
+   ...adminUsers
+  ].map(n=>String(n).trim()).filter(Boolean))
+ ];
+
+ if(!allUsers.length){
+  area.textContent="Henüz kullanıcı yok.";
+  return;
+ }
+
+ allUsers.sort((a,b)=>a.localeCompare(b,"tr"));
+
+ allUsers.forEach(name=>{
+  const isKumzey=name.toLocaleUpperCase("tr-TR")==="KUMZEY";
+
+  const row=document.createElement("div");
+  row.className="friend-row";
+
+  const info=document.createElement("div");
+
+  const label=document.createElement("strong");
+  label.textContent=name;
+
+  const mark=document.createElement("span");
+  mark.innerHTML=badge(name);
+
+  info.append(label,mark);
+
+  const button=document.createElement("button");
+
+  if(isKumzey){
+   button.className="btn gray";
+   button.textContent="👑 Ana Admin";
+   button.disabled=true;
+  }else if(isUserAdmin(name)){
+   button.className="btn pink";
+   button.textContent="Adminliği Kaldır";
+
+   button.onclick=()=>{
+    if(!isMainAdmin()){
+     alert("Bu işlemi yalnızca KUMZEY yapabilir.");
+     return;
+    }
+
+    if(!confirm(name+" kullanıcısının adminliğini kaldırmak istiyor musun?"))return;
+
+    adminUsers=adminUsers.filter(n=>
+     String(n).trim().toLocaleLowerCase("tr-TR")!==
+     name.toLocaleLowerCase("tr-TR")
+    );
+
+    save("tum_admin_users",adminUsers);
+    renderAdminUsers();
+    renderUploadedGames();
+    refreshAdmin();
+   };
+  }else{
+   button.className="btn green";
+   button.textContent="Admin Yap";
+
+   button.onclick=()=>{
+    if(!isMainAdmin()){
+     alert("Bu işlemi yalnızca KUMZEY yapabilir.");
+     return;
+    }
+
+    adminUsers.push(name);
+    save("tum_admin_users",adminUsers);
+
+    renderAdminUsers();
+    renderUploadedGames();
+    refreshAdmin();
+   };
+  }
+
+  row.append(info,button);
+  area.append(row);
+ });
+}
+
+/* ŞİKÂYETLER */
+function reportGame(g){
+ const reason=prompt("Şikâyet nedenin nedir?");
+ if(!reason||!reason.trim())return;
+
+ reports.unshift({
+  name:g.name,
+  reason:reason.trim(),
+  owner:g.owner
+ });
+
+ save("tum_reports",reports);
+ alert("Şikâyet kaydedildi.");
+}
+
+function renderReports(){
+ const area=$("reportList");
+ area.replaceChildren();
+
+ if(!reports.length){
+  area.textContent="Henüz şikâyet yok.";
+  return;
+ }
+
+ reports.forEach(r=>{
+  const p=document.createElement("p");
+  p.textContent="🚩 "+r.name+" — "+r.reason;
+  area.append(p);
+ });
+}
+
+function renderAdminReports(){
+ const area=$("adminReportList");
+ if(!area)return;
+ area.replaceChildren();
+
+ if(!reports.length){
+  area.textContent="İncelenecek şikâyet bulunmuyor.";
+  return;
+ }
+
+ reports.forEach((r,i)=>{
+  const row=document.createElement("div");
+  row.className="friend-row";
+
+  const info=document.createElement("span");
+  info.textContent="🚩 "+r.name+" — "+r.reason;
+
+  const remove=document.createElement("button");
+  remove.className="btn pink";
+  remove.textContent="İncelendi / Kaldır";
+
+  remove.onclick=()=>{
+   if(!isAdmin())return;
+   reports.splice(i,1);
+   save("tum_reports",reports);
+   renderAdminReports();
+   renderReports();
+  };
+
+  row.append(info,remove);
+  area.append(row);
+ });
+}
+
+/* PROFİL */
+function defaultAvatar(){
+ return "data:image/svg+xml;charset=UTF-8,"+
+ encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="50" fill="#e9e1ff"/><circle cx="50" cy="37" r="19" fill="#a995f3"/><path d="M15 100c2-25 15-37 35-37s33 12 35 37" fill="#a995f3"/></svg>'
+ );
+}
+
+function showProfile(){
+ $("myName").value=profile.name||"";
+ $("myBio").value=profile.bio||"";
+ $("profileName").textContent=profile.name||"Misafir";
+ $("bioPreview").textContent=profile.bio||"Henüz biyografi yok.";
+ $("avatarPreview").src=profile.avatar||defaultAvatar();
+ $("profileBadge").innerHTML=badge(currentUser());
+}
+
+$("avatarFile").addEventListener("change",e=>{
+ const f=e.target.files[0];
+ if(!f)return;
+
+ if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>3*1024*1024){
+  $("profileMessage").textContent="PNG, JPG veya WEBP seç; en fazla 3 MB.";
+  return;
+ }
+
+ const r=new FileReader();
+
+ r.onload=()=>{
+  const img=new Image();
+
+  img.onload=()=>{
+   const c=document.createElement("canvas");
+   c.width=300;
+   c.height=300;
+
+   const s=Math.min(img.width,img.height);
+
+   c.getContext("2d").drawImage(
+    img,
+    (img.width-s)/2,
+    (img.height-s)/2,
+    s,s,
+    0,0,300,300
+   );
+
+   profile.avatar=c.toDataURL("image/jpeg",.78);
+   $("avatarPreview").src=profile.avatar;
+  };
+
+  img.src=r.result;
+ };
+
+ r.readAsDataURL(f);
+});
+
+function saveProfile(){
+ const name=$("myName").value.trim();
+
+ if(!/^[a-zA-Z0-9_ğüşöçıİĞÜŞÖÇ ]{3,20}$/.test(name)){
+  $("profileMessage").textContent="Kullanıcı adı 3-20 karakter olmalı.";
+  return;
+ }
+
+ const old=profile.name;
+
+ if(name.toLocaleUpperCase("tr-TR")==="KUMZEY"&&!isMainAdmin()&&
+ registeredUsers.some(n=>String(n).toLocaleUpperCase("tr-TR")==="KUMZEY")){
+  $("profileMessage").textContent="KUMZEY kullanıcı adı zaten ayrılmış.";
+  return;
+ }
+
+ if(old&&old!==name&&isUserAdmin(old)&&!isMainAdmin()){
+  $("profileMessage").textContent="Admin kullanıcı adını yalnızca ana admin değiştirebilir.";
+  return;
+ }
+
+ const duplicate=registeredUsers.some(n=>
+  String(n).trim().toLocaleLowerCase("tr-TR")===
+  name.toLocaleLowerCase("tr-TR")&&
+  String(n).trim().toLocaleLowerCase("tr-TR")!==
+  String(old).trim().toLocaleLowerCase("tr-TR")
+ );
+
+ if(duplicate){
+  $("profileMessage").textContent="Bu kullanıcı adı zaten kayıtlı.";
+  return;
+ }
+
+ profile.name=name;
+ profile.bio=$("myBio").value.trim();
+
+ if(!registeredUsers.some(n=>
+  String(n).trim().toLocaleLowerCase("tr-TR")===
+  name.toLocaleLowerCase("tr-TR")
+ )){
+  registeredUsers.push(name);
+ }
+
+ save("tum_registered_users",registeredUsers);
+ save("tum_profile",profile);
+
+ showProfile();
+ refreshAdmin();
+
+ $("profileMessage").textContent="Profil kaydedildi!";
+}
+
+/* ARKADAŞLAR */
+function addFriend(){
+ const name=$("friendName").value.trim();
+
+ if(!profile.name){
+  $("friendMessage").textContent="Önce profil oluştur.";
+  return;
+ }
+
+ if(!name||name.toLowerCase()===profile.name.toLowerCase()){
+  $("friendMessage").textContent="Geçerli başka bir kullanıcı adı yaz.";
+  return;
+ }
+
+ if(friends.some(x=>x.toLowerCase()===name.toLowerCase())){
+  $("friendMessage").textContent="Bu kişi zaten arkadaşın.";
+  return;
+ }
+
+ if(requests.some(x=>x.toLowerCase()===name.toLowerCase())){
+  $("friendMessage").textContent="Bu kişiye zaten istek gönderdin.";
+  return;
+ }
+
+ requests.push(name);
+ save("tum_requests",requests);
+
+ $("friendName").value="";
+ $("friendMessage").textContent="İstek demo listesine eklendi.";
+
+ renderFriends();
+}
+
+function renderFriends(){
+ $("requests").replaceChildren();
+ $("friendList").replaceChildren();
+
+ if(!requests.length)$("requests").textContent="Gönderilmiş istek yok.";
+
+ requests.forEach(name=>{
+  const row=document.createElement("div");
+  row.className="friend-row";
+
+  const label=document.createElement("strong");
+  label.textContent=name;
+
+  const remove=document.createElement("button");
+  remove.className="btn pink";
+  remove.textContent="İsteği Sil";
+
+  remove.onclick=()=>{
+   requests=requests.filter(x=>x!==name);
+   save("tum_requests",requests);
+   renderFriends();
+  };
+
+  row.append(label,remove);
+  $("requests").append(row);
+ });
+
+ if(!friends.length)$("friendList").textContent="Henüz arkadaş yok.";
+
+ friends.forEach(name=>{
+  const p=document.createElement("p");
+  p.textContent="⭐ "+name;
+  $("friendList").append(p);
+ });
+}
+
+/* BAŞLANGIÇ */
+createIconPicker("gameIconPicker","🎮",chooseGameIcon);
+showProfile();
+refreshAdmin();
+renderGames();
+renderGroups();
+renderUploadedGames();
+renderFriends();
+renderReports();
+renderMyJoinRequests();
+</script>
+</body>
+</html>

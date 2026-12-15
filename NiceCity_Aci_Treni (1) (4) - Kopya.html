@@ -1,0 +1,881 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>NiceCity Açı Treni</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#79b6e8;font-family:system-ui,sans-serif;color:#fff}
+canvas#gl{display:block;position:fixed;inset:0}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;flex-wrap:wrap;gap:6px;padding:8px;font-size:13px;pointer-events:none;z-index:5}
+#hud span,#shopb,#mapb,#rankb{background:rgba(20,30,50,.84);padding:5px 10px;border-radius:10px;backdrop-filter:blur(4px)}
+#shopb,#mapb,#rankb{pointer-events:auto;border:0;color:#fff;font-size:13px;cursor:pointer;font-weight:600}
+#shopb{background:#e67e22}#mapb{background:#2980b9}#rankb{background:#8e44ad}
+#msg{position:fixed;top:112px;left:0;right:0;text-align:center;font-size:18px;font-weight:700;text-shadow:0 2px 4px #000;pointer-events:none;z-index:5;padding:0 12px}
+.ctl{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:92px;height:92px;border-radius:50%;border:0;background:rgba(20,30,50,.65);color:#fff;font-size:38px;user-select:none;touch-action:none;z-index:5}
+#L{left:20px}#R{right:20px}
+#minimap-wrap{position:fixed;bottom:calc(124px + env(safe-area-inset-bottom,0px));left:16px;width:130px;height:130px;border-radius:14px;border:2px solid rgba(255,255,255,.75);background:rgba(20,30,50,.85);overflow:hidden;z-index:6;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#minimap{width:100%;height:100%;display:block}
+#minimap-tag{position:absolute;bottom:3px;right:6px;font-size:9px;font-weight:700;background:rgba(0,0,0,.55);padding:1px 5px;border-radius:5px;pointer-events:none}
+#bigmap-ov{position:fixed;inset:0;background:rgba(10,15,28,.82);display:none;align-items:center;justify-content:center;padding:16px;z-index:25;backdrop-filter:blur(4px)}
+#bigmap-box{background:#18243c;border:2px solid #f1c40f;border-radius:18px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:95vw;max-height:95vh;box-shadow:0 12px 32px rgba(0,0,0,.6)}
+#bigmap{width:min(76vw,72vh,560px);height:min(76vw,72vh,560px);border-radius:12px;background:#2f5d34;border:2px solid #4a7a3a}
+#name-ov{position:fixed;inset:0;background:rgba(10,15,30,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40}
+.modal-card{background:#1e2a44;border:2px solid #f1c40f;border-radius:18px;padding:24px;max-width:420px;width:100%;text-align:center;box-shadow:0 12px 36px rgba(0,0,0,.7)}
+.modal-card h2{margin-top:0;color:#f1c40f}
+.modal-card input{width:85%;padding:10px;font-size:16px;border-radius:8px;border:1px solid #4a6572;background:#111827;color:#fff;margin:12px 0;text-align:center}
+.modal-card button{padding:10px 20px;font-size:16px;font-weight:700;background:#27ae60;color:#fff;border:0;border-radius:8px;cursor:pointer}
+#rank-ov{position:fixed;inset:0;background:rgba(10,15,30,.78);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
+.rank-table{width:100%;border-collapse:collapse;margin:10px 0}
+.rank-table th,.rank-table td{padding:6px 8px;border-bottom:1px solid #3b5b99;text-align:left;font-size:13px}
+.rank-table th{color:#f1c40f}
+#qpanel{position:fixed;top:calc(54px + env(safe-area-inset-top,0px));right:10px;width:290px;max-width:calc(100vw - 20px);background:rgba(24,35,58,.93);border:2px solid #f1c40f;border-radius:16px;padding:12px;display:none;z-index:10;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#qpanel h4{margin:0 0 6px;font-size:13px;line-height:1.35;color:#fff}
+#qs{text-align:center;margin:4px 0}
+#qa{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.opt{display:block;width:100%;margin:0;padding:8px 6px;font-size:13px;font-weight:600;border:0;border-radius:9px;background:#3b5b99;color:#fff;cursor:pointer}
+.opt:active{transform:scale(.97)}
+.opt.ok{background:#27ae60}.opt.no{background:#c0392b}
+#qf{margin-top:6px;font-size:11px;font-weight:700;color:#f1c40f}
+.ov{position:fixed;inset:0;background:rgba(10,15,30,.7);display:none;align-items:center;justify-content:center;padding:12px;z-index:20}
+.box{position:relative;background:#1e2a44;border-radius:16px;padding:22px 18px;max-width:480px;width:100%;max-height:90%;overflow:auto}
+.box h3{margin:0 0 8px}
+.close-x{position:absolute;top:12px;right:14px;background:#c0392b;color:#fff;border:0;width:32px;height:32px;border-radius:50%;font-size:16px;font-weight:bold;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sec-t{display:block;margin:12px 0 4px;color:#f1c40f;font-size:13px}
+.it{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0;padding:7px 10px;background:#2b3a5e;border-radius:8px;font-size:13px}
+.it small{display:block;font-size:10px;color:#cbd5e1}
+.it button{border:0;border-radius:8px;padding:6px 10px;background:#f1c40f;color:#111;cursor:pointer;font-weight:700;white-space:nowrap}
+.it button:disabled{background:#526384;color:#cbd5e1;cursor:default}
+.sw-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:8px 0 4px}
+.sw{aspect-ratio:1;border-radius:8px;border:2px solid transparent;cursor:pointer;padding:0}
+.sw.taken{opacity:.18;cursor:not-allowed}
+.sw.sel{border-color:#fff;box-shadow:0 0 0 2px #f1c40f;transform:scale(1.12)}
+</style></head><body>
+
+<div id="name-ov">
+  <div class="modal-card">
+    <h2>🚂 NiceCity Tren Şirketi</h2>
+    <p>NiceCity'ye hoş geldin! Şirketinin adını belirle, 150 garlı şehirde 49 rakiple yarış.</p>
+    <input type="text" id="compNameInput" value="Açı Express A.Ş." maxlength="25">
+    <div style="font-size:13px;font-weight:700;color:#f1c40f">🎨 Şirket rengini seç: <span id="colName" style="color:#fff"></span></div>
+    <div class="sw-grid" id="swGrid"></div>
+    <small style="color:#cbd5e1">Soluk olanlar rakiplerin. Parlak olanlar boş, sadece onlardan seçebilirsin.</small><br><br>
+    <button onclick="initCompanyName()">Yola Çık!</button>
+  </div>
+</div>
+
+<div id="hud">
+  <span id="h1"></span><span id="h2"></span><span id="h3"></span><span id="h6"></span><span id="h4"></span><span id="h7"></span><span id="h5"></span>
+  <button id="mapb" onclick="toggleBigMap()">🗺️ Harita (M)</button>
+  <button id="rankb" onclick="toggleRank(true)">🏆 Lig</button>
+  <button id="shopb">🛒 Mağaza</button>
+</div>
+<div id="msg"></div>
+<button class="ctl" id="L">◀</button><button class="ctl" id="R">▶</button>
+
+<div id="minimap-wrap" onclick="toggleBigMap()" title="Büyük haritayı aç (M)">
+  <canvas id="minimap" width="220" height="220"></canvas>
+  <div id="minimap-tag">M: Büyüt</div>
+</div>
+
+<div id="bigmap-ov" onclick="if(event.target===this)toggleBigMap(false)">
+  <div id="bigmap-box" class="box" style="max-width:580px">
+    <button class="close-x" onclick="toggleBigMap(false)">✕</button>
+    <b style="font-size:15px;width:100%">🗺️ NiceCity Haritası</b>
+    <canvas id="bigmap" width="600" height="600"></canvas>
+    <div style="font-size:11px;color:#d5dbdb">🔴 Trenin | 🎨 Yardımcın (şirket rengin) | 🟦 Senin Garın | 🟡 Hedef | 🟠 Diğer Gar | 🟢 Yolcu</div>
+  </div>
+</div>
+
+<div id="rank-ov" onclick="if(event.target===this)toggleRank(false)">
+  <div class="box">
+    <button class="close-x" onclick="toggleRank(false)">✕</button>
+    <h3>🏆 NiceCity Demiryolu Ligi</h3>
+    <p style="font-size:12px;color:#cbd5e1" id="rankInfo"></p>
+    <table class="rank-table" id="rankTableContent"></table>
+  </div>
+</div>
+
+<div id="qpanel">
+  <div style="font-size:11px;color:#f1c40f;font-weight:700;margin-bottom:3px">📐 AÇI SORUSU (15 sn'de bir)</div>
+  <h4 id="qt"></h4><div id="qs"></div><div id="qa"></div><div id="qf"></div>
+</div>
+
+<div class="ov" id="so">
+  <div class="box">
+    <button class="close-x" onclick="shop(false)">✕</button>
+    <h3>🛒 Mağaza & Gar Yönetimi</h3>
+    <div id="sl"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), R=(a,b)=>a+Math.random()*(b-a);
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const RS=rng(20261125), RR=(a,b)=>a+RS()*(b-a);
+
+const CITY='NiceCity', MAP=2000, N_ST=150, QGAP=15, QWAG=3, MAXWAG=6, NCOMP=49;
+
+const TR=[
+  {n:'Klasik',c:0xc0392b,v:20,p:0},
+  {n:'Yeşil Yıldırım',c:0x27ae60,v:25,p:80},
+  {n:'Mavi Ekspres',c:0x2980b9,v:30,p:180},
+  {n:'Altın Tren',c:0xf1c40f,v:36,p:350}
+];
+const HT=[
+  {n:'Şapkasız',p:0},{n:'Kırmızı şapka',c:0xe74c3c,p:25},{n:'Mor kask',c:0x8e44ad,p:40},{n:'Altın taç',c:0xffd700,p:80}
+];
+// Yardımcılar: r = yolcu başı taban kazanç. Kazanç = yolcu × (r + mesafe×0.04) → birkaç seferde kendini öder
+const HL=[
+  {n:'Çırak Makinist',desc:'4 yolcu · hız 18',c:0x8e44ad,v:18,cap:4,p:150,r:6},
+  {n:'Usta Makinist',desc:'6 yolcu · hız 24',c:0x16a085,v:24,cap:6,p:350,r:8},
+  {n:'Süper Ekspres Kaptanı',desc:'8 yolcu · hız 30',c:0xe84393,v:30,cap:8,p:700,r:10}
+];
+// Gar güçleri (her gar kendi gücünü verir, seviye atlayınca güçlenir)
+const PW=[
+  {k:'income',i:'💰',b:5,f:v=>`Görev kazancı +%${v}`},
+  {k:'speed',i:'⚡',b:3,f:v=>`Tren hızı +%${v}`},
+  {k:'cap',i:'👥',b:1,f:v=>`+${v} yolcu kapasitesi`},
+  {k:'time',i:'⏱',b:5,f:v=>`Görev süresi +%${v}`},
+  {k:'helper',i:'🤖',b:6,f:v=>`Yardımcı kazancı +%${v}`},
+  {k:'magnet',i:'🧲',b:8,f:v=>`Yolcu toplama alanı +%${v}`},
+  {k:'quiz',i:'🎓',b:2,f:v=>`Doğru cevap +${v}₺`}
+];
+const B={income:0,speed:0,cap:0,time:0,helper:0,magnet:0,quiz:0};
+
+// Renk sistemi: 60 renklik palet, 49'u rakiplerde, kalanı oyuncuya açık
+const css=h=>'#'+h.toString(16).padStart(6,'0');
+const PAL=[];
+{
+  const HUES=[['Kırmızı',0],['Turuncu',24],['Sarı',50],['Limon',75],['Yeşil',110],['Zümrüt',150],['Turkuaz',172],['Gökmavi',195],['Mavi',218],['Lacivert',240],['Mor',262],['Eflatun',285],['Pembe',308],['Fuşya',330],['Bordo',350]];
+  const TONES=[['Açık',.8,.68],['Canlı',.85,.5],['Koyu',.75,.34],['Soluk',.45,.55]];
+  HUES.forEach(([hn,h])=>TONES.forEach(([tn,sa,l])=>{const c=new THREE.Color();c.setHSL(h/360,sa,l);PAL.push({hex:c.getHex(),name:`${tn} ${hn}`,owner:null})}));
+}
+const RP=rng(777),palOrder=PAL.map((_,i)=>i);
+for(let i=palOrder.length-1;i>0;i--){const j=Math.floor(RP()*(i+1));[palOrder[i],palOrder[j]]=[palOrder[j],palOrder[i]]}
+
+// 50 şirketlik lig (oyuncu + 49 rakip)
+const competitors=[];
+{
+  const base=['Vektör Demiryolları','Geometri Express','Açı Line Lojistik','Pitagoras Trenç','Trigonometri Taşımacılık'];
+  const P1=['Vektör','Geometri','Pitagoras','Trigon','Açıortay','Paralel','Radyan','Kosinüs','Sinüs','Teğet','Çevre','Hipotenüs','Köşegen','Nokta','Işın','Düzlem','Kare','Eşkenar','İkizkenar','Derece','Gönye','Pergel','Oran','Sayı','Eksen','Merkez','Yarıçap','Çap','Koordinat','Simetri'];
+  const S1=['Demiryolları','Express','Lojistik','Taşımacılık','Ray A.Ş.','Hat','Seferleri'];
+  const names=new Set(base);
+  for(let i=0;names.size<NCOMP;i++)names.add(`${P1[i%30]} ${S1[(i*3+(i/30|0)*2+1)%7]}`);
+  [...names].forEach((n,i)=>{const s=Math.floor(RR(0,1600)),pi=palOrder[i];PAL[pi].owner=n;competitors.push({name:n,score:s,f:s,r:RR(.4,2.2),color:PAL[pi].hex})});
+}
+
+const S={
+  companyName:'Açı Express A.Ş.',money:0,wagons:1,pass:0,totalDelivered:0,totalEarned:0,helperEarn:0,
+  mission:null,mcd:0,qOpen:false,bigMap:false,pause:true,tr:0,hat:0,
+  ownT:[1,0,0,0],ownH:[1,0,0,0],stations:[],time:0,qT:QGAP,correct:0,hist:[],rank:0
+};
+let helpers=[];
+S.colIdx=PAL.findIndex(p=>!p.owner);S.col=PAL[S.colIdx].hex;
+const cap=()=>S.wagons*3+B.cap, V=()=>TR[S.tr].v*(1+B.speed/100);
+const pv=s=>Math.max(1,Math.round(PW[s.pw].b*s.pm*(1+.5*(s.level-1))));
+function recalc(){
+  for(const k in B)B[k]=0;
+  S.stations.forEach(s=>{if(s.owned)B[PW[s.pw].k]+=pv(s)});
+  B.speed=Math.min(B.speed,40);B.cap=Math.min(B.cap,12);B.income=Math.min(B.income,150);B.time=Math.min(B.time,100);B.helper=Math.min(B.helper,200);B.magnet=Math.min(B.magnet,150);
+}
+function earn(n){S.money+=n;S.totalEarned+=n}
+
+function buildSwatches(){
+  const g=$('swGrid');g.innerHTML='';
+  PAL.forEach((p,i)=>{
+    const b=document.createElement('button');b.className='sw'+(p.owner?' taken':'')+(i===S.colIdx?' sel':'');
+    b.style.background=css(p.hex);b.title=p.owner?`${p.name} — ${p.owner}`:p.name;
+    if(!p.owner)b.onclick=()=>{S.colIdx=i;S.col=p.hex;buildSwatches()};
+    g.appendChild(b);
+  });
+  $('colName').textContent=PAL[S.colIdx].name;
+}
+buildSwatches();
+function initCompanyName(){
+  const v=$('compNameInput').value.trim();if(v)S.companyName=v;
+  build();$('h5').style.borderLeft='6px solid '+css(S.col);
+  $('name-ov').style.display='none';S.pause=false;
+  msg(`🎉 ${S.companyName} kuruldu! ${CITY}'ye hoş geldin.`,4);
+}
+
+// ---------- Sahne ----------
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x9fdcff);sc.fog=new THREE.Fog(0x9fdcff,350,1100);
+const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.5,1500);
+const rd=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+rd.domElement.id='gl';rd.setSize(innerWidth,innerHeight);rd.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(rd.domElement);
+sc.add(new THREE.HemisphereLight(0xffffff,0x4a7a3a,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.85);sun.position.set(150,300,100);sc.add(sun);sc.add(sun.target);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const g=new THREE.Mesh(new THREE.PlaneGeometry(6000,6000),M(0x5aa845));g.rotation.x=-Math.PI/2;sc.add(g);
+const dummy=new THREE.Object3D();
+
+// ---------- 150 gar (13x13 ızgaranın en merkezdeki 150 hücresi, hafif kaydırılmış) ----------
+const A1=['Kuzey','Güney','Doğu','Batı','Yeni','Eski','Yüksek','Sahil','Orman','Altın','Gümüş','Mavi','Yeşil','Kızıl','Taş'];
+const B1=['Meydan','Çarşı','Park','Liman','Kampüs','Sanayi','Konut','Plaza','Tepe','Köprü'];
+const roadPairs=[];
+{
+  const cells=[];
+  for(let ix=-6;ix<=6;ix++)for(let iy=-6;iy<=6;iy++)cells.push({ix,iy,d:Math.hypot(ix,iy)});
+  cells.sort((a,b)=>a.d-b.d);
+  const keep=cells.slice(0,N_ST),idx={};
+  keep.forEach((c,i)=>{
+    const x=c.ix*320+(i?RR(-80,80):0), z=c.iy*320+(i?RR(-80,80):0), dist=Math.hypot(x,z);
+    idx[c.ix+','+c.iy]=i;
+    S.stations.push({
+      i,name:i?`${A1[(i-1)%15]} ${B1[(i-1)/15|0]}`:`${CITY} Merkez Garı`,
+      x,z,owned:i===0,price:Math.round((100+dist*.2)/10)*10,level:1,pw:i%7,pm:RR(.6,1.6),rot:Math.floor(RS()*4)*Math.PI/2+RR(-.3,.3),sx:RR(.8,1.5),sy:RR(.8,1.7),sz:RR(.8,1.3),ts:RR(.8,1.3),tint:RS()*8|0,feat:RS()*4|0
+    });
+  });
+  keep.forEach((c,i)=>{
+    [[1,0],[0,1]].forEach(([dx,dy])=>{const j=idx[(c.ix+dx)+','+(c.iy+dy)];if(j!==undefined)roadPairs.push([i,j])});
+    if(RS()<.18){const j=idx[(c.ix+1)+','+(c.iy+1)];if(j!==undefined)roadPairs.push([i,j])}
+  });
+}
+recalc();
+
+// Garlar tek çizimle (instanced): her gar kendi boyut/yön/renk/ekstra yapısıyla farklı
+const stParts=[],tmpC=new THREE.Color(),tintC=new THREE.Color();
+const TINTS=[0xe74c3c,0x27ae60,0xf39c12,0x8e44ad,0x16a085,0xe67e22,0x34495e,0xd35400];
+function addPart(geo,cols,tag,basic,tinted){
+  const mat=basic?new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}):new THREE.MeshLambertMaterial({color:0xffffff});
+  const m=new THREE.InstancedMesh(geo,mat,N_ST);m.frustumCulled=false;sc.add(m);stParts.push({m,cols,tag,tinted});
+}
+const T=(geo,x,y,z)=>{geo.translate(x,y,z);return geo};
+addPart(T(new THREE.CylinderGeometry(14,14.5,.3,24),0,.15,0),[0xd5dbdb,0x2980b9]);
+addPart(T(new THREE.RingGeometry(12,13.5,32).rotateX(-Math.PI/2),0,.32,0),[0xf1c40f,0x00d2d3],'',true);
+addPart(T(new THREE.BoxGeometry(6,3.5,4),0,2,-4.5),[0xf5e6ca,0x1e3799],'bld',false,true);
+addPart(T(new THREE.ConeGeometry(4.8,2.2,4).rotateY(Math.PI/4),0,4.8,-4.5),[0xc0392b,0x0984e3],'roof',false,true);
+addPart(T(new THREE.BoxGeometry(1.8,6.5,1.8),3.5,3.5,-4.5),[0xe67e22,0x00cec9],'tow',false,true);
+addPart(T(new THREE.ConeGeometry(1.5,1.6,4).rotateY(Math.PI/4),3.5,7.5,-4.5),[0x8e2b1f,0x6c5ce7],'trf',false,true);
+addPart(T(new THREE.SphereGeometry(3,14,8,0,Math.PI*2,0,Math.PI/2),0,3.75,-4.5),[0xcfd8dc,0xffd54f],'f1');
+addPart(T(new THREE.CylinderGeometry(1.6,1.6,5,12),-6,2.5,1),[0x95a5a6,0xb0bec5],'f2');
+addPart(T(new THREE.BoxGeometry(4,2.2,6),-7,1.1,2),[0xbdc3c7,0x74b9ff],'f3');
+function paintStation(i){
+  const s=S.stations[i];
+  stParts.forEach(p=>{
+    dummy.position.set(s.x,0,s.z);dummy.rotation.set(0,s.rot,0);dummy.scale.set(1,1,1);
+    const tsy=(1+.4*(s.level-1))*s.ts;
+    switch(p.tag){
+      case 'bld':dummy.scale.set(s.sx,s.sy,s.sz);break;
+      case 'roof':dummy.position.y=3.75*(s.sy-1);if(s.feat===1)dummy.scale.set(0,0,0);else dummy.scale.set(s.sx,1,s.sz);break;
+      case 'tow':dummy.scale.set(1,tsy,1);break;
+      case 'trf':dummy.position.y=6.75*(tsy-1);break;
+      case 'f1':dummy.position.y=3.75*(s.sy-1);if(s.feat===1)dummy.scale.set(s.sx,1,s.sz);else dummy.scale.set(0,0,0);break;
+      case 'f2':if(s.feat!==2)dummy.scale.set(0,0,0);break;
+      case 'f3':if(s.feat!==3)dummy.scale.set(0,0,0);break;
+    }
+    dummy.updateMatrix();p.m.setMatrixAt(i,dummy.matrix);
+    tmpC.setHex(p.cols[s.owned?1:0]);
+    if(p.tinted){tintC.setHex(TINTS[s.tint]);tmpC.lerp(tintC,s.owned?.35:.55)}
+    p.m.setColorAt(i,tmpC);
+    p.m.instanceMatrix.needsUpdate=true;p.m.instanceColor.needsUpdate=true;
+  });
+}
+S.stations.forEach((s,i)=>paintStation(i));
+
+// Yollar (instanced)
+{
+  const rm=new THREE.InstancedMesh(new THREE.BoxGeometry(5,.08,1),M(0x636e72),roadPairs.length);
+  const lm=new THREE.InstancedMesh(new THREE.BoxGeometry(.25,.1,1),M(0xf5e663),roadPairs.length);
+  rm.frustumCulled=lm.frustumCulled=false;
+  roadPairs.forEach(([a,b],i)=>{
+    const p=S.stations[a],q=S.stations[b],L=Math.hypot(q.x-p.x,q.z-p.z);
+    dummy.position.set((p.x+q.x)/2,.04,(p.z+q.z)/2);dummy.rotation.set(0,Math.atan2(q.x-p.x,q.z-p.z),0);dummy.scale.set(1,1,L);dummy.updateMatrix();
+    rm.setMatrixAt(i,dummy.matrix);
+    dummy.position.y=.07;dummy.updateMatrix();lm.setMatrixAt(i,dummy.matrix);
+  });
+  sc.add(rm,lm);
+}
+
+// Yol uzaklığı (binalar/ağaçlar yola taşmasın)
+const segs=roadPairs.map(([a,b])=>{const p=S.stations[a],q=S.stations[b];return [p.x,p.z,q.x,q.z]});
+function nearRoad(x,z,r){
+  for(let i=0;i<segs.length;i++){
+    const [x1,z1,x2,z2]=segs[i],dx=x2-x1,dz=z2-z1;
+    let t=((x-x1)*dx+(z-z1)*dz)/(dx*dx+dz*dz);t=t<0?0:t>1?1:t;
+    if(Math.hypot(x-x1-t*dx,z-z1-t*dz)<r)return true;
+  }
+  return false;
+}
+// Şehir dekoru (instanced, tek çizim)
+{
+  const trees=[],houses=[];
+  while(trees.length<2600||houses.length<3600){
+    const x=R(-1950,1950),z=R(-1950,1950);
+    if(S.stations.some(s=>Math.hypot(s.x-x,s.z-z)<26))continue;
+    if(trees.length<2600&&Math.random()<.42){if(!nearRoad(x,z,5))trees.push({x,z,s:R(.8,1.3)})}
+    else if(houses.length<3600){const w=R(5,9);if(!nearRoad(x,z,w*.75+4))houses.push({x,z,w,h:R(5,14),c:houses.length%4})}
+  }
+  const iT=new THREE.InstancedMesh(new THREE.CylinderGeometry(.4,.6,2.6,6),M(0x7a5230),trees.length);
+  const iL=new THREE.InstancedMesh(new THREE.ConeGeometry(2.4,6,7),M(0x2e7d32),trees.length);
+  trees.forEach((t,i)=>{
+    dummy.rotation.set(0,0,0);dummy.scale.setScalar(t.s);
+    dummy.position.set(t.x,1.3*t.s,t.z);dummy.updateMatrix();iT.setMatrixAt(i,dummy.matrix);
+    dummy.position.set(t.x,4.2*t.s,t.z);dummy.updateMatrix();iL.setMatrixAt(i,dummy.matrix);
+  });
+  const hC=[0xf5cba7,0xd6eaf8,0xfadbd8,0xd5f5e3],col=new THREE.Color();
+  const iH=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff}),houses.length);
+  const iR=new THREE.InstancedMesh(new THREE.ConeGeometry(.82,1,4),M(0xc0392b),houses.length);
+  houses.forEach((h,i)=>{
+    dummy.position.set(h.x,h.h/2,h.z);dummy.scale.set(h.w,h.h,h.w);dummy.rotation.y=0;dummy.updateMatrix();iH.setMatrixAt(i,dummy.matrix);
+    col.setHex(hC[h.c]);iH.setColorAt(i,col);
+    dummy.position.set(h.x,h.h+1.3,h.z);dummy.scale.set(h.w,2.5,h.w);dummy.rotation.y=Math.PI/4;dummy.updateMatrix();iR.setMatrixAt(i,dummy.matrix);
+  });
+  [iT,iL,iH,iR].forEach(m=>{m.frustumCulled=false;sc.add(m)});
+}
+
+// ---------- Canlı şehir: trafik + yayalar (yolcu değiller, toplanmazlar) ----------
+const adj=S.stations.map(()=>[]);
+roadPairs.forEach(([a,b],i)=>{adj[a].push(i);adj[b].push(i)});
+const rl=segs.map(([x1,z1,x2,z2])=>Math.hypot(x2-x1,z2-z1));
+const NCAR=260,NROADPED=700,NPLAZA=200,NPED=NROADPED+NPLAZA;
+const LM=new THREE.MeshLambertMaterial({color:0xffffff});
+const carBody=new THREE.InstancedMesh(new THREE.BoxGeometry(1.9,.8,3.8).translate(0,.7,0),LM,NCAR);
+const carTop=new THREE.InstancedMesh(new THREE.BoxGeometry(1.6,.6,1.9).translate(0,1.4,-.2),M(0xaed6f1),NCAR);
+const pedBody=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3,.35,1.1,6).translate(0,.95,0),LM,NPED);
+const pedHead=new THREE.InstancedMesh(new THREE.SphereGeometry(.3,8,6).translate(0,1.8,0),LM,NPED);
+[carBody,carTop,pedBody,pedHead].forEach(m=>{m.frustumCulled=false;sc.add(m)});
+const traffic=[],peds=[];
+{
+  const cc=[0xe74c3c,0x3498db,0xf1c40f,0xecf0f1,0x2c3e50,0x27ae60,0xe67e22,0x9b59b6],bc=[0xe74c3c,0x3498db,0x9b59b6,0x1abc9c,0xf39c12,0x7f8c8d,0xecf0f1],sk=[0xffdbac,0xe0ac69,0x8d5524,0xf1c27d],col=new THREE.Color();
+  for(let i=0;i<NCAR;i++){
+    traffic.push({r:Math.random()*roadPairs.length|0,d:Math.random()<.5?1:0,s:0,v:R(9,16)});
+    traffic[i].s=Math.random()*rl[traffic[i].r];
+    col.setHex(cc[i%cc.length]);carBody.setColorAt(i,col);
+  }
+  for(let i=0;i<NPED;i++){
+    col.setHex(bc[i%bc.length]);pedBody.setColorAt(i,col);col.setHex(sk[i%sk.length]);pedHead.setColorAt(i,col);
+    if(i<NROADPED){const r=Math.random()*roadPairs.length|0;peds.push({k:0,r,dir:Math.random()<.5?1:-1,s:Math.random()*rl[r],v:R(1.2,2.2),side:Math.random()<.5?3.7:-3.7,ph:R(0,6),x:0,z:0,a:0})}
+    else{const st=S.stations[Math.random()*S.stations.length|0];peds.push({k:1,st,x:st.x+R(-10,10),z:st.z+R(-10,10),tx:0,tz:0,v:R(1,1.8),ph:R(0,6),a:0,wait:0});peds[i].tx=peds[i].x;peds[i].tz=peds[i].z}
+  }
+}
+let ambT=0;
+function stepAmbient(dt,force){
+  ambT+=dt;
+  for(let i=0;i<NCAR;i++){
+    const c=traffic[i],pr=roadPairs[c.r];c.s+=c.v*dt;
+    if(c.s>=rl[c.r]){
+      const toIdx=c.d?pr[0]:pr[1],opts=adj[toIdx].filter(r=>r!==c.r),nr=opts.length?opts[Math.random()*opts.length|0]:c.r;
+      c.d=roadPairs[nr][0]===toIdx?0:1;c.r=nr;c.s=0;
+    }
+    const q=roadPairs[c.r],fr=S.stations[c.d?q[1]:q[0]],to=S.stations[c.d?q[0]:q[1]],L=rl[c.r],f=c.s/L;
+    const dx=to.x-fr.x,dz=to.z-fr.z;
+    dummy.position.set(fr.x+dx*f+dz/L*1.4,0,fr.z+dz*f-dx/L*1.4);dummy.rotation.set(0,Math.atan2(dx,dz),0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+    carBody.setMatrixAt(i,dummy.matrix);carTop.setMatrixAt(i,dummy.matrix);
+  }
+  carBody.instanceMatrix.needsUpdate=carTop.instanceMatrix.needsUpdate=true;
+  carBody.instanceColor.needsUpdate=true;pedBody.instanceColor.needsUpdate=true;pedHead.instanceColor.needsUpdate=true;
+  for(let i=0;i<NPED;i++){
+    const p=peds[i];let x,z;
+    if(p.k===0){
+      const q=roadPairs[p.r],L=rl[p.r];
+      if(!force){
+        const f0=S.stations[q[0]];if(Math.abs(f0.x-head.x)>900||Math.abs(f0.z-head.z)>900)continue;
+        p.s+=p.dir*p.v*dt;if(p.s>=L){p.s=L;p.dir=-1}else if(p.s<=0){p.s=0;p.dir=1}
+      }
+      const fr=S.stations[q[0]],to=S.stations[q[1]],f=p.s/L,dx=to.x-fr.x,dz=to.z-fr.z;
+      x=fr.x+dx*f+dz/L*p.side;z=fr.z+dz*f-dx/L*p.side;p.a=Math.atan2(dx*p.dir,dz*p.dir);
+    }else{
+      if(!force&&(Math.abs(p.st.x-head.x)>900||Math.abs(p.st.z-head.z)>900))continue;
+      const ddx=p.tx-p.x,ddz=p.tz-p.z,dd=Math.hypot(ddx,ddz);
+      if(dd<.6){p.wait-=dt;if(p.wait<=0){const an=R(0,6.28),r=R(2,11);p.tx=p.st.x+Math.cos(an)*r;p.tz=p.st.z+Math.sin(an)*r;p.wait=R(.5,3)}}
+      else if(!force){p.x+=ddx/dd*p.v*dt;p.z+=ddz/dd*p.v*dt;p.a=Math.atan2(ddx,ddz)}
+      x=p.x;z=p.z;
+    }
+    dummy.position.set(x,Math.abs(Math.sin(ambT*7+p.ph))*.1,z);dummy.rotation.set(0,p.a,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+    pedBody.setMatrixAt(i,dummy.matrix);pedHead.setMatrixAt(i,dummy.matrix);
+  }
+  pedBody.instanceMatrix.needsUpdate=pedHead.instanceMatrix.needsUpdate=true;
+}
+
+// ---------- Oyuncu trenine birebir benzeyen tren modeli (birleştirilmiş geometri) ----------
+const tmat={},TM=hex=>tmat[hex]||(tmat[hex]=new THREE.MeshLambertMaterial({color:hex}));
+const TC={dark:0x262626,white:0xf4f6f7,glass:0xaee4ff,red:0xc0392b,yel:0xf8e27a,gray:0x95a5a6,slate:0x33475b};
+function mergeGeos(list){
+  const arr=list.map(g=>g.toNonIndexed());let n=0;arr.forEach(g=>n+=g.attributes.position.array.length);
+  const P=new Float32Array(n),N=new Float32Array(n);let o=0;
+  arr.forEach(g=>{P.set(g.attributes.position.array,o);N.set(g.attributes.normal.array,o);o+=g.attributes.position.array.length});
+  const m=new THREE.BufferGeometry();m.setAttribute('position',new THREE.BufferAttribute(P,3));m.setAttribute('normal',new THREE.BufferAttribute(N,3));return m;
+}
+const TG={};
+function trainGeo(nW){
+  if(TG[nW])return TG[nW];
+  const L={col:[],dark:[],white:[],glass:[],red:[],yel:[],gray:[],slate:[]};
+  const add=(k,g,x,y,z,ax,zo)=>{if(ax==='x')g.rotateX(Math.PI/2);if(ax==='z')g.rotateZ(Math.PI/2);g.translate(x,y,z+zo);L[k].push(g)};
+  const bx=(k,w,h,d,x,y,z,zo)=>add(k,new THREE.BoxGeometry(w,h,d),x,y,z,'',zo);
+  const cy=(k,r1,r2,l,x,y,z,zo,ax)=>add(k,new THREE.CylinderGeometry(r1,r2,l,12),x,y,z,ax,zo);
+  const sp=(k,r,x,y,z,zo)=>add(k,new THREE.SphereGeometry(r,10,8),x,y,z,'',zo);
+  for(let i=0;i<=nW;i++){
+    const zo=-4.6*i;
+    bx('dark',2.1,.5,i?4.2:4.6,0,.8,0,zo);
+    if(!i){
+      cy('col',.85,.85,2.8,0,1.9,.9,zo,'x');cy('dark',.9,.9,.5,0,1.9,2.3,zo,'x');sp('yel',.3,0,1.9,2.6,zo);
+      cy('dark',.3,.45,1.1,0,3.0,1.7,zo);cy('dark',.55,.4,.25,0,3.65,1.7,zo);sp('yel',.4,0,2.7,.4,zo);
+      cy('gray',.05,.9,.9,0,1.0,3.0,zo,'x');bx('col',2.2,2,1.6,0,2.0,-1.3,zo);bx('slate',2.5,.2,2,0,3.1,-1.3,zo);
+      for(const sd of[-1,1])bx('glass',.05,.7,.8,sd*1.11,2.3,-1.3,zo);
+      for(const sd of[-1,1])for(const z of[-1.5,.2,1.6]){cy('dark',.55,.55,.25,sd*1.1,.6,z,zo,'z');cy('red',.2,.2,.28,sd*1.1,.6,z,zo,'z')}
+    }else{
+      bx('white',2.2,1.6,3.9,0,1.8,0,zo);bx('col',2.25,.4,3.95,0,1.4,0,zo);bx('slate',2.4,.25,4.1,0,2.7,0,zo);
+      for(const sd of[-1,1]){for(const z of[-1.2,0,1.2])bx('glass',.05,.6,.8,sd*1.12,2.1,z,zo);for(const z of[-1.4,1.4]){cy('dark',.5,.5,.25,sd*1.1,.6,z,zo,'z');cy('red',.18,.18,.28,sd*1.1,.6,z,zo,'z')}}
+    }
+    bx('dark',.25,.25,.9,0,.9,-2.5,zo);
+  }
+  const out={};for(const k in L)out[k]=mergeGeos(L[k]);
+  return TG[nW]=out;
+}
+
+// ---------- Rakip şirketlerin trenleri (her şirket 2 tren, kendi renginde, bizim trene benzer) ----------
+const NRIV=NCOMP*2;
+const rivals=[],rvAll=[];let rvCol=null;
+{
+  const G=trainGeo(2);
+  for(const k in G){
+    const m=new THREE.InstancedMesh(G[k],k==='col'?LM:TM(TC[k]),NRIV);m.frustumCulled=false;sc.add(m);rvAll.push(m);if(k==='col')rvCol=m;
+  }
+  const col=new THREE.Color();
+  for(let i=0;i<NRIV;i++){
+    const ci=i%NCOMP,r=Math.random()*roadPairs.length|0;
+    rivals.push({ci,r,d:Math.random()<.5?1:0,s:Math.random()*rl[r],v:R(13,20),x:0,z:0});
+    col.setHex(competitors[ci].color);rvCol.setColorAt(i,col);
+  }
+  rvCol.instanceColor.needsUpdate=true;
+}
+function stepRivals(dt){
+  for(let i=0;i<NRIV;i++){
+    const c=rivals[i],pr=roadPairs[c.r];c.s+=c.v*dt;
+    if(c.s>=rl[c.r]){
+      const toIdx=c.d?pr[0]:pr[1],opts=adj[toIdx].filter(r=>r!==c.r),nr=opts.length?opts[Math.random()*opts.length|0]:c.r;
+      c.d=roadPairs[nr][0]===toIdx?0:1;c.r=nr;c.s=0;
+    }
+    const q=roadPairs[c.r],fr=S.stations[c.d?q[1]:q[0]],to=S.stations[c.d?q[0]:q[1]],L=rl[c.r],f=c.s/L,dx=to.x-fr.x,dz=to.z-fr.z;
+    c.x=fr.x+dx*f+dz/L*1.4;c.z=fr.z+dz*f-dx/L*1.4;
+    dummy.position.set(c.x,0,c.z);dummy.rotation.set(0,Math.atan2(dx,dz),0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+    for(let k=0;k<rvAll.length;k++)rvAll[k].setMatrixAt(i,dummy.matrix);
+  }
+  rvAll.forEach(m=>m.instanceMatrix.needsUpdate=true);
+}
+
+// Gar etiketleri: sadece en yakın 14 gar için (havuz)
+const LB=[];
+for(let i=0;i<14;i++){
+  const c=document.createElement('canvas');c.width=320;c.height=64;
+  const t=new THREE.CanvasTexture(c),s=new THREE.Sprite(new THREE.SpriteMaterial({map:t}));
+  s.scale.set(17,3.4,1);s.visible=false;s.userData={c,t,key:''};sc.add(s);LB.push(s);
+}
+function drawLabel(s,text,bg,border){
+  const c=s.userData.c,x=c.getContext('2d');x.clearRect(0,0,320,64);
+  x.fillStyle=bg;x.beginPath();if(x.roundRect)x.roundRect(4,4,312,56,14);else x.rect(4,4,312,56);x.fill();
+  x.strokeStyle=border;x.lineWidth=4;x.stroke();
+  x.fillStyle='#fff';x.font='bold 21px sans-serif';x.textAlign='center';x.fillText(text,160,40,296);
+  s.userData.t.needsUpdate=true;
+}
+function updateLabels(){
+  const near=S.stations.map(st=>({st,d:Math.hypot(st.x-head.x,st.z-head.z)})).filter(o=>o.d<280).sort((a,b)=>a.d-b.d).slice(0,LB.length);
+  LB.forEach((s,i)=>{
+    const o=near[i];if(!o){s.visible=false;return}
+    const st=o.st,pw=PW[st.pw],txt=st.owned?`${pw.i} ${st.name} Lv.${st.level}`:`${st.name} · ${st.price}₺`;
+    const key=txt+st.owned;
+    if(s.userData.key!==key){s.userData.key=key;drawLabel(s,txt,st.owned?'rgba(41,128,185,.92)':'rgba(20,30,50,.9)',st.owned?'#00d2d3':'#f1c40f')}
+    s.position.set(st.x,10+(st.level-1)*2.6,st.z);s.visible=true;
+  });
+}
+// ---------- Tren modelleri ----------
+function createTrainMesh(colorHex,wagonCount,hatIdx){
+  const grp=new THREE.Group(),list=[];
+  const bx=(w,h,d,c,x,y,z,o)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);o.add(m);return m};
+  const cy=(a,b,l,c,x,y,z,o,ax)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(a,b,l,14),M(c));m.position.set(x,y,z);if(ax=='x')m.rotation.x=Math.PI/2;if(ax=='z')m.rotation.z=Math.PI/2;o.add(m);return m};
+  const sp=(r,c,x,y,z,o)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),M(c));m.position.set(x,y,z);o.add(m);return m};
+  for(let i=0;i<=wagonCount;i++){
+    const o=new THREE.Group();bx(2.1,.5,i?4.2:4.6,0x2c2c2c,0,.8,0,o);
+    if(!i){
+      cy(.85,.85,2.8,colorHex,0,1.9,.9,o,'x');cy(.9,.9,.5,0x333333,0,1.9,2.3,o,'x');sp(.3,0xfff3a0,0,1.9,2.6,o);
+      cy(.3,.45,1.1,0x222222,0,3.0,1.7,o);cy(.55,.4,.25,0x222222,0,3.65,1.7,o);sp(.4,0xf1c40f,0,2.7,.4,o);
+      cy(.05,.9,.9,0x95a5a6,0,1.0,3.0,o,'x');bx(2.2,2,1.6,colorHex,0,2.0,-1.3,o);bx(2.5,.2,2,0x2c3e50,0,3.1,-1.3,o);
+      for(const s of[-1,1])bx(.05,.7,.8,0xaee4ff,s*1.11,2.3,-1.3,o);
+      if(hatIdx){const h=new THREE.Mesh(new THREE.ConeGeometry(.6,.9,10),M(HT[hatIdx].c));h.position.set(0,3.65,-1.3);o.add(h)}
+      for(const s of[-1,1])for(const z of[-1.5,.2,1.6]){cy(.55,.55,.25,0x1c1c1c,s*1.1,.6,z,o,'z');cy(.2,.2,.28,0xc0392b,s*1.1,.6,z,o,'z')}
+    }else{
+      bx(2.2,1.6,3.9,0xf4f6f7,0,1.8,0,o);bx(2.25,.4,3.95,colorHex,0,1.4,0,o);bx(2.4,.25,4.1,0x34495e,0,2.7,0,o);
+      for(const s of[-1,1]){for(const z of[-1.2,0,1.2])bx(.05,.6,.8,0xaee4ff,s*1.12,2.1,z,o);for(const z of[-1.4,1.4]){cy(.5,.5,.25,0x1c1c1c,s*1.1,.6,z,o,'z');cy(.18,.18,.28,0xc0392b,s*1.1,.6,z,o,'z')}}
+    }
+    bx(.25,.25,.9,0x222222,0,.9,-2.5,o);grp.add(o);list.push(o);
+  }
+  sc.add(grp);return {grp,list};
+}
+let cars=[],head={x:0,z:22,a:0},trg=new THREE.Group();sc.add(trg);
+function build(){
+  sc.remove(trg);const res=createTrainMesh(S.col,S.wagons,S.hat);trg=res.grp;cars=res.list;
+  cars.forEach((o,i)=>{const px=head.x-Math.sin(head.a)*4.6*i,pz=head.z-Math.cos(head.a)*4.6*i;o.position.set(px,0,pz);o.rotation.y=head.a;o.userData={x:px,z:pz}});
+}
+
+// Yardımcı trenler için hafif model (paylaşılan geometri/materyal)
+const HG={base:new THREE.BoxGeometry(2.1,.5,4.4),eng:new THREE.BoxGeometry(2,1.7,3.2),cab:new THREE.BoxGeometry(2.2,2.2,1.5),chim:new THREE.CylinderGeometry(.3,.45,1.1,8),wag:new THREE.BoxGeometry(2.2,1.6,3.9)};
+const mcache={};const MC=c=>mcache[c]||(mcache[c]=M(c));
+function helperMesh(c){
+  const G=trainGeo(1),grp=new THREE.Group();
+  for(const k in G)grp.add(new THREE.Mesh(G[k],k==='col'?MC(c):TM(TC[k])));
+  grp.visible=false;sc.add(grp);return {grp};
+}
+const slotsUsed=st=>helpers.filter(h=>h.home===st).length;
+function hireHelper(li){
+  const sp=HL[li];
+  const free=S.stations.filter(s=>s.owned&&slotsUsed(s)<2).sort((a,b)=>Math.hypot(a.x-head.x,a.z-head.z)-Math.hypot(b.x-head.x,b.z-head.z));
+  if(S.money<sp.p||!free.length)return;
+  S.money-=sp.p;const home=free[0];
+  helpers.push({
+    t:li,name:sp.n,v:sp.v,cap:sp.cap,r:sp.r,home,x:home.x+R(-8,8),z:home.z+R(-8,8),a:R(0,Math.PI*2),
+    pass:0,mode:'seek',tp:null,ts:null,d0:0,cd:0,earned:0,m:helperMesh(S.col)
+  });
+  drawShop();msg(`🤖 ${sp.n} ${home.name} garında işe başladı!`,3.5);
+}
+function pickDest(h){
+  const own=S.stations.filter(s=>s.owned);
+  const far=own.filter(s=>{const d=Math.hypot(s.x-h.x,s.z-h.z);return d>150&&d<900});
+  return (far.length?far:own)[Math.random()*(far.length?far.length:own.length)|0];
+}
+function updateHelper(h,dt){
+  let tx,tz;
+  if(h.mode==='seek'){
+    if(h.tp&&h.tp.userData.taken)h.tp=null;
+    if(!h.tp){h.cd-=dt;if(h.cd<=0){h.cd=1;h.tp=nearestP(h.x,h.z);if(!h.tp&&h.pass>0){h.mode='deliver';h.ts=pickDest(h);h.d0=Math.hypot(h.ts.x-h.x,h.ts.z-h.z)}}}
+    if(h.tp){tx=h.tp.position.x;tz=h.tp.position.z}else{tx=h.home.x;tz=h.home.z}
+  }else{tx=h.ts.x;tz=h.ts.z}
+  const dx=tx-h.x,dz=tz-h.z,d=Math.hypot(dx,dz);
+  let diff=Math.atan2(dx,dz)-h.a;while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
+  h.a+=Math.max(-3*dt,Math.min(3*dt,diff));
+  if(d>3){h.x=Math.max(-MAP,Math.min(MAP,h.x+Math.sin(h.a)*h.v*dt));h.z=Math.max(-MAP,Math.min(MAP,h.z+Math.cos(h.a)*h.v*dt))}
+  const pr=Math.max(9,h.v/3*1.3);
+  if(h.mode==='seek'&&h.tp&&d<pr){
+    takeP(h.tp);h.tp=null;h.pass++;
+    if(h.pass>=h.cap){h.mode='deliver';h.ts=pickDest(h);h.d0=Math.hypot(h.ts.x-h.x,h.ts.z-h.z)}
+  }else if(h.mode==='deliver'&&d<18){
+    const pay=Math.round(h.pass*(h.r+Math.max(80,h.d0)*.04)*(1+B.helper/100));
+    earn(pay);S.helperEarn+=pay;h.earned+=pay;S.totalDelivered+=h.pass;
+    h.pass=0;h.mode='seek';h.tp=null;h.ts=null;h.cd=0;
+  }
+}
+function placeHelper(h){
+  const dx=h.x-head.x,dz=h.z-head.z,vis=dx*dx+dz*dz<420*420;
+  h.m.grp.visible=vis;if(!vis)return;
+  h.m.grp.position.set(h.x,0,h.z);h.m.grp.rotation.y=h.a;
+}
+
+// ---------- Yolcular ----------
+const ps=[],PN=320;
+const PG={leg:new THREE.BoxGeometry(.6,.7,.3),body:new THREE.CylinderGeometry(.35,.4,.9,8),head:new THREE.SphereGeometry(.4,10,8),
+  arm:new THREE.BoxGeometry(.18,.7,.18).translate(0,-.3,0),ring:new THREE.RingGeometry(.9,1.2,20)};
+const ringMat=new THREE.MeshBasicMaterial({color:0xffee00,side:THREE.DoubleSide});
+function spawnP(){
+  while(ps.length<PN){
+    const k=ps.length+(Math.random()*4|0),p=new THREE.Group();
+    const col=[0xe74c3c,0x3498db,0x9b59b6,0x1abc9c,0xf39c12][k%5],skin=[0xffdbac,0xe0ac69,0x8d5524][k%3];
+    const a=(geo,c,x,y,z)=>{const m=new THREE.Mesh(geo,MC(c));m.position.set(x,y-1,z);p.add(m);return m};
+    a(PG.leg,0x2c3e50,0,.35,0);a(PG.body,col,0,1.15,0);a(PG.head,skin,0,1.9,0);
+    a(PG.arm,skin,-.5,1.45,0);p.userData.arm=a(PG.arm,skin,.5,1.45,0);
+    const ring=new THREE.Mesh(PG.ring,ringMat);ring.rotation.x=-Math.PI/2;ring.position.y=-.95;p.add(ring);
+    p.scale.setScalar(1.3);
+    if(Math.random()<.96){const st=S.stations[Math.random()*S.stations.length|0],an=R(0,Math.PI*2),rad=R(3,10);p.position.set(st.x+Math.cos(an)*rad,1.3,st.z+Math.sin(an)*rad)}
+    else p.position.set(R(-1900,1900),1.3,R(-1900,1900));
+    p.visible=false;sc.add(p);ps.push(p);
+  }
+}
+function takeP(p){p.userData.taken=true;sc.remove(p);const i=ps.indexOf(p);if(i>=0)ps.splice(i,1)}
+function nearestP(x,z){let b=null,bd=1e12;for(const p of ps){const dx=p.position.x-x,dz=p.position.z-z,d=dx*dx+dz*dz;if(d<bd){bd=d;b=p}}return b}
+
+const beam=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,80,16,1,true),new THREE.MeshBasicMaterial({color:0xffee00,transparent:true,opacity:.45}));
+beam.visible=false;sc.add(beam);
+const arrow=new THREE.Group(),am=new THREE.MeshBasicMaterial({color:0x2ecc71,depthTest:false});
+{const sh=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,3.2,10),am);sh.rotation.x=Math.PI/2;sh.position.z=-1;
+ const hd=new THREE.Mesh(new THREE.CylinderGeometry(.05,1.4,2.4,12),am);hd.rotation.x=Math.PI/2;hd.position.z=1.6;
+ sh.renderOrder=hd.renderOrder=10;arrow.add(sh,hd);sc.add(arrow)}
+const puffs=[];let pt=0;
+
+// ---------- Girdi ----------
+const K={};
+addEventListener('keydown',e=>{K[e.key]=1;if(e.key==='m'||e.key==='M')toggleBigMap()});
+addEventListener('keyup',e=>K[e.key]=0);
+const hold=(id,d)=>{const b=$(id);const on=e=>{e.preventDefault();K['b'+id]=d},off=()=>K['b'+id]=0;b.onpointerdown=on;b.onpointerup=off;b.onpointerleave=off};hold('L',1);hold('R',-1);
+let mt;function msg(t,s=2.8){$('msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',s*1000)}
+function toggleBigMap(force){
+  if($('so').style.display==='flex'||$('rank-ov').style.display==='flex')return;
+  S.bigMap=(typeof force==='boolean')?force:!S.bigMap;$('bigmap-ov').style.display=S.bigMap?'flex':'none';
+}
+
+// ---------- Lig (50 şirket) ----------
+function standings(){
+  const me={color:S.col,name:S.companyName,score:Math.floor(S.totalEarned*.5+S.stations.filter(s=>s.owned).length*40),player:true};
+  return [me,...competitors].sort((a,b)=>b.score-a.score);
+}
+function toggleRank(show){
+  const el=$('rank-ov');
+  if(show){
+    S.pause=true;toggleBigMap(false);
+    const list=standings(),me=list.findIndex(x=>x.player);
+    let html=`<tr><th>Sıra</th><th>Şirket</th><th>Puan</th></tr>`;
+    list.forEach((it,i)=>{html+=`<tr ${it.player?'id="rankMe" style="background:rgba(41,128,185,.45);font-weight:bold"':''}><td>#${i+1}</td><td><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${css(it.color)};margin-right:6px;vertical-align:middle"></span>${it.name}${it.player?' ⭐':''}</td><td>${it.score}</td></tr>`});
+    $('rankTableContent').innerHTML=html;
+    $('rankInfo').textContent=`${CITY}'de ${list.length} şirket yarışıyor. Senin sıran: #${me+1}`;
+    el.style.display='flex';const r=$('rankMe');if(r&&r.scrollIntoView)r.scrollIntoView({block:'center'});
+  }else{el.style.display='none';S.pause=false}
+}
+function updateCompetitors(dt){competitors.forEach(c=>{c.f+=c.r*dt;c.score=Math.floor(c.f)})}
+
+// ---------- Haritalar ----------
+const mmCtx=$('minimap').getContext('2d'),bmCtx=$('bigmap').getContext('2d');
+function renderMaps(showPass){
+  const mw=220,mh=220,k=.32;
+  mmCtx.clearRect(0,0,mw,mh);mmCtx.fillStyle='#2c5234';mmCtx.fillRect(0,0,mw,mh);
+  mmCtx.save();mmCtx.translate(mw/2,mh/2);
+  mmCtx.strokeStyle='rgba(200,205,210,.45)';mmCtx.lineWidth=2;mmCtx.beginPath();
+  roadPairs.forEach(([a,b])=>{
+    const p=S.stations[a],q=S.stations[b];
+    if(Math.abs(p.x-head.x)>420&&Math.abs(q.x-head.x)>420)return;
+    if(Math.abs(p.z-head.z)>420&&Math.abs(q.z-head.z)>420)return;
+    mmCtx.moveTo((p.x-head.x)*k,(p.z-head.z)*k);mmCtx.lineTo((q.x-head.x)*k,(q.z-head.z)*k);
+  });
+  mmCtx.stroke();
+  if(showPass){mmCtx.fillStyle='#2ecc71';ps.forEach(p=>{const x=(p.position.x-head.x)*k,y=(p.position.z-head.z)*k;if(Math.abs(x)>115||Math.abs(y)>115)return;mmCtx.beginPath();mmCtx.arc(x,y,2.2,0,Math.PI*2);mmCtx.fill()})}
+  S.stations.forEach(s=>{
+    const x=(s.x-head.x)*k,y=(s.z-head.z)*k;if(Math.abs(x)>120||Math.abs(y)>120)return;
+    const tg=S.mission&&S.mission.s===s;
+    mmCtx.fillStyle=tg?'#f1c40f':(s.owned?'#2980b9':'#e67e22');mmCtx.beginPath();mmCtx.arc(x,y,tg?6:4,0,Math.PI*2);mmCtx.fill();
+  });
+  mmCtx.fillStyle=css(S.col);
+  helpers.forEach(h=>{const x=(h.x-head.x)*k,y=(h.z-head.z)*k;if(Math.abs(x)>115||Math.abs(y)>115)return;mmCtx.beginPath();mmCtx.arc(x,y,4,0,Math.PI*2);mmCtx.fill()});
+  rivals.forEach(c=>{const x=(c.x-head.x)*k,y=(c.z-head.z)*k;if(Math.abs(x)>115||Math.abs(y)>115)return;mmCtx.fillStyle=css(competitors[c.ci].color);mmCtx.beginPath();mmCtx.arc(x,y,3,0,Math.PI*2);mmCtx.fill()});
+  mmCtx.rotate(-head.a);mmCtx.fillStyle=css(S.col);mmCtx.strokeStyle='#fff';mmCtx.lineWidth=1.5;
+  mmCtx.beginPath();mmCtx.moveTo(0,8);mmCtx.lineTo(-5,-6);mmCtx.lineTo(5,-6);mmCtx.closePath();mmCtx.fill();mmCtx.stroke();mmCtx.restore();
+
+  if(S.bigMap){
+    const bw=600,bh=600,bs=bw/(MAP*2),toX=x=>bw/2+x*bs,toY=z=>bh/2+z*bs;
+    bmCtx.clearRect(0,0,bw,bh);bmCtx.fillStyle='#34633c';bmCtx.fillRect(0,0,bw,bh);
+    bmCtx.strokeStyle='rgba(255,255,255,.08)';bmCtx.lineWidth=1;
+    for(let gx=-1500;gx<=1500;gx+=500){const px=toX(gx);bmCtx.beginPath();bmCtx.moveTo(px,0);bmCtx.lineTo(px,bh);bmCtx.moveTo(0,px);bmCtx.lineTo(bw,px);bmCtx.stroke()}
+    bmCtx.strokeStyle='#95a5a6';bmCtx.lineWidth=2;bmCtx.beginPath();
+    roadPairs.forEach(([a,b])=>{bmCtx.moveTo(toX(S.stations[a].x),toY(S.stations[a].z));bmCtx.lineTo(toX(S.stations[b].x),toY(S.stations[b].z))});
+    bmCtx.stroke();
+    if(showPass){bmCtx.fillStyle='#2ecc71';ps.forEach(p=>{bmCtx.beginPath();bmCtx.arc(toX(p.position.x),toY(p.position.z),2.2,0,Math.PI*2);bmCtx.fill()})}
+    S.stations.forEach(s=>{
+      const tg=S.mission&&S.mission.s===s;
+      bmCtx.fillStyle=tg?'#f1c40f':(s.owned?'#2980b9':'#e67e22');bmCtx.beginPath();bmCtx.arc(toX(s.x),toY(s.z),tg?8:4,0,Math.PI*2);bmCtx.fill();
+      bmCtx.strokeStyle='#18243c';bmCtx.lineWidth=1;bmCtx.stroke();
+    });
+    bmCtx.fillStyle=css(S.col);helpers.forEach(h=>{bmCtx.beginPath();bmCtx.arc(toX(h.x),toY(h.z),3.5,0,Math.PI*2);bmCtx.fill()});
+    rivals.forEach(c=>{bmCtx.fillStyle=css(competitors[c.ci].color);bmCtx.beginPath();bmCtx.arc(toX(c.x),toY(c.z),3,0,Math.PI*2);bmCtx.fill()});
+    bmCtx.save();bmCtx.translate(toX(head.x),toY(head.z));bmCtx.rotate(-head.a);
+    bmCtx.fillStyle=css(S.col);bmCtx.strokeStyle='#fff';bmCtx.lineWidth=2;
+    bmCtx.beginPath();bmCtx.moveTo(0,12);bmCtx.lineTo(-8,-9);bmCtx.lineTo(8,-9);bmCtx.closePath();bmCtx.fill();bmCtx.stroke();bmCtx.restore();
+  }
+}
+
+// ---------- Matematik soruları (15 sn'de bir, görev sırasında da) ----------
+function shuf(a){return a.sort(()=>Math.random()-.5)}
+function nums(a){const s=new Set([a]);for(const d of shuf([5,10,15,20,30,-5,-10,-15,-20,40])){if(s.size>=4)break;if(a+d>0)s.add(a+d)}return shuf([...s]).map(String)}
+function svg(d){const r=d*Math.PI/180,x=20+110*Math.cos(r),y=82-110*Math.sin(r);return `<svg width="150" height="88" viewBox="0 0 150 92"><line x1="20" y1="82" x2="135" y2="82" stroke="#fff" stroke-width="3"/><line x1="20" y1="82" x2="${x}" y2="${y}" stroke="#fff" stroke-width="3"/><path d="M44 82 A24 24 0 ${d>180?1:0} 0 ${20+24*Math.cos(r)} ${82-24*Math.sin(r)}" fill="none" stroke="#f1c40f" stroke-width="3"/></svg>`}
+function genQ(){const t=Math.random()*5|0;let q,a,o,sv='';
+ if(t==0){const x=10+5*(Math.random()*15|0);q=`Ölçüsü ${x}° olan açıyı 90°’ye (dik açıya) tamamlayan açı kaç derecedir?`;a=90-x}
+ else if(t==1){const x=20+10*(Math.random()*14|0);q=`Ölçüsü ${x}° olan açıyı 180°’ye (doğru açıya) tamamlayan açı kaç derecedir?`;a=180-x}
+ else if(t==2){const x=30+10*(Math.random()*8|0),y=20+10*(Math.random()*7|0);q=`Bir üçgenin iki açısı ${x}° ve ${y}° ise üçüncü açısı kaç derecedir?`;a=180-x-y}
+ else if(t==3){const x=10+5*(Math.random()*15|0);q=`Dik açı ile ${x}°’lik açının ölçüleri toplamı kaç derecedir?`;a=90+x}
+ else{const L=[[30+10*(Math.random()*6|0),'Dar açı'],[90,'Dik açı'],[100+10*(Math.random()*8|0),'Geniş açı'],[180,'Doğru açı']],c=L[Math.random()*4|0];q='Şekildeki açı hangi türdedir?';sv=svg(c[0]);const ops=['Dar açı','Dik açı','Geniş açı','Doğru açı'];return{q,sv,o:ops,a:ops.indexOf(c[1])}}
+ o=nums(a);return{q,sv,o,a:o.indexOf(String(a))}}
+
+function askQ(){
+  S.qOpen=true;const Q=genQ();
+  $('qt').textContent=Q.q;$('qs').innerHTML=Q.sv;
+  $('qf').textContent=`Vagona ${S.correct%QWAG}/${QWAG} · her ${QWAG} doğru = 1 vagon`;
+  const box=$('qa');box.innerHTML='';
+  Q.o.forEach((t,i)=>{
+    const b=document.createElement('button');b.className='opt';b.textContent=t+(/^\d+$/.test(t)?'°':'');
+    b.onclick=()=>{
+      [...box.children].forEach(c=>c.onclick=null);
+      if(i==Q.a){
+        b.classList.add('ok');S.correct++;const r=12+B.quiz;earn(r);
+        if(S.correct%QWAG===0){
+          if(S.wagons<MAXWAG){S.wagons++;build();$('qf').textContent=`✅ Doğru! +${r}₺ ve 🚃 yeni vagon!`}
+          else{earn(40);$('qf').textContent=`✅ Doğru! +${r+40}₺ (en çok vagon bonusu)`}
+        }else $('qf').textContent=`✅ Doğru! +${r}₺ · Vagona ${S.correct%QWAG}/${QWAG}`;
+      }else{
+        b.classList.add('no');box.children[Q.a].classList.add('ok');
+        $('qf').textContent='❌ Yanlış! Doğru cevap yeşil olan.';
+      }
+      setTimeout(()=>{$('qpanel').style.display='none';S.qOpen=false;S.qT=QGAP},1500);
+    };
+    box.appendChild(b);
+  });
+  $('qpanel').style.display='block';
+}
+
+// ---------- Mağaza ----------
+function shop(on){if(on===false){$('so').style.display='none';S.pause=false;return}S.pause=true;toggleBigMap(false);drawShop();$('so').style.display='flex'}
+function buyStation(i){
+  const st=S.stations[i];if(st.owned||S.money<st.price)return;
+  S.money-=st.price;st.owned=true;recalc();paintStation(i);drawShop();
+  msg(`🎉 ${st.name} senin! ${PW[st.pw].i} ${PW[st.pw].f(pv(st))} · +2 yardımcı hakkı`,4.5);
+}
+function upgradeStation(i){
+  const st=S.stations[i],cost=st.level*150+150;
+  if(!st.owned||st.level>=3||S.money<cost)return;
+  S.money-=cost;st.level++;recalc();paintStation(i);drawShop();
+  msg(`⭐ ${st.name} Lv.${st.level} oldu! ${PW[st.pw].i} ${PW[st.pw].f(pv(st))}`,4);
+}
+function helperRate(){
+  const h=S.hist;if(h.length<2)return 0;
+  const a=h[0],b=h[h.length-1];return b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0])*60:0;
+}
+function drawShop(){
+  const l=$('sl'),own=S.stations.filter(s=>s.owned).length,slots=own*2;
+  l.innerHTML=`<div class="it"><b>💰 Paran: ${S.money}₺</b><span>🏢 ${S.companyName}</span></div>`;
+  const sum=PW.filter(p=>B[p.k]).map(p=>`${p.i} ${p.f(B[p.k])}`).join(' · ');
+  l.insertAdjacentHTML('beforeend',`<div class="it"><div><b>Aktif güçlerin</b><small>${sum||'—'}</small></div></div>`);
+
+  l.insertAdjacentHTML('beforeend',`<b class="sec-t">🤖 Yardımcı Trenler — slot: ${helpers.length}/${slots} (her gar = 2 slot)</b>`);
+  HL.forEach((h,i)=>{
+    const d=document.createElement('div');d.className='it';
+    d.innerHTML=`<div><b>${h.n}</b><small>${h.desc} — ${h.p}₺</small></div>`;
+    const b=document.createElement('button');const full=helpers.length>=slots;
+    b.textContent=full?'Slot yok':`${h.p}₺ İşe Al`;b.disabled=full||S.money<h.p;b.onclick=()=>hireHelper(i);
+    d.appendChild(b);l.appendChild(d);
+  });
+  const cost=helpers.length?`Toplam kazanç: ${S.helperEarn}₺ · ≈ ${Math.round(helperRate())}₺/dk`:'Henüz yardımcın yok';
+  l.insertAdjacentHTML('beforeend',`<div class="it"><div><b>📈 Yardımcı kârı</b><small>${cost}</small></div></div>`);
+  helpers.slice(-6).reverse().forEach(h=>l.insertAdjacentHTML('beforeend',`<div class="it"><div><b>${h.name}</b><small>🚉 ${h.home.name} · kazandı: ${h.earned}₺</small></div></div>`));
+
+  l.insertAdjacentHTML('beforeend',`<b class="sec-t">🚉 Garlar (sana en yakın 14 · toplam ${own}/${N_ST} senin)</b>`);
+  S.stations.map(s=>({s,d:Math.hypot(s.x-head.x,s.z-head.z)})).sort((a,b)=>a.d-b.d).slice(0,14).forEach(({s,d})=>{
+    const el=document.createElement('div');el.className='it';
+    const pw=`${PW[s.pw].i} ${PW[s.pw].f(pv(s))}`;
+    if(!s.owned){
+      el.innerHTML=`<div><b>${s.name}</b><small>${Math.round(d)} m · ${pw}</small></div>`;
+      const b=document.createElement('button');b.textContent=`${s.price}₺ Al`;b.disabled=S.money<s.price;b.onclick=()=>buyStation(s.i);el.appendChild(b);
+    }else{
+      el.innerHTML=`<div><b>${s.name}</b><small>Lv.${s.level}/3 · ${pw} · yardımcı ${slotsUsed(s)}/2</small></div>`;
+      if(s.level<3){const up=s.level*150+150,b=document.createElement('button');b.textContent=`Lv.${s.level+1} (${up}₺)`;b.disabled=S.money<up;b.onclick=()=>upgradeStation(s.i);el.appendChild(b)}
+    }
+    l.appendChild(el);
+  });
+
+  l.insertAdjacentHTML('beforeend',`<b class="sec-t">🚂 Oyuncu Treni (Hız)</b>`);
+  const row=(name,ownd,cur,price,fn)=>{
+    const d=document.createElement('div');d.className='it';d.innerHTML=`<span>${name}</span>`;
+    const b=document.createElement('button');b.textContent=cur?'Seçili':ownd?'Kullan':price+'₺ Al';
+    if(!ownd&&S.money<price)b.disabled=true;b.onclick=fn;d.appendChild(b);l.appendChild(d);
+  };
+  TR.forEach((t,i)=>row(`${t.n} (hız ${t.v})`,S.ownT[i],S.tr==i,t.p,()=>{if(!S.ownT[i]){if(S.money<t.p)return;S.money-=t.p;S.ownT[i]=1}S.tr=i;build();drawShop()}));
+  l.insertAdjacentHTML('beforeend',`<b class="sec-t">🎩 Kostümler</b>`);
+  HT.forEach((t,i)=>row(t.n,S.ownH[i],S.hat==i,t.p,()=>{if(!S.ownH[i]){if(S.money<t.p)return;S.money-=t.p;S.ownH[i]=1}S.hat=i;build();drawShop()}));
+}
+$('shopb').onclick=()=>shop(true);
+
+function startMission(){
+  let c=S.stations.map(s=>({s,d:Math.hypot(s.x-head.x,s.z-head.z)})).filter(o=>o.d>80&&o.d<1000);
+  if(!c.length)c=S.stations.map(s=>({s,d:Math.hypot(s.x-head.x,s.z-head.z)})).filter(o=>o.d>30);
+  const o=c[Math.random()*c.length|0];
+  S.mission={s:o.s,t:Math.ceil((o.d/V()*1.5+10)*(1+B.time/100)),d:o.d};
+  beam.position.set(o.s.x,40,o.s.z);beam.visible=true;
+  msg(`🚉 Tren dolu! ${o.s.name} durağına götür (${S.mission.t} sn)`,4);
+}
+
+// ---------- Oyun döngüsü ----------
+build();spawnP();stepAmbient(0,true);stepRivals(0);$('h5').style.borderLeft='6px solid '+css(S.col);
+let last=performance.now(),lt=0,ht=0,rt=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min((now-last)/1000,.05);last=now;
+
+  if(!S.pause){
+    S.time+=dt;
+    const st=((K.ArrowLeft||K.a||K.A||K.bL)?1:0)-((K.ArrowRight||K.d||K.D||K.bR)?1:0);
+    head.a+=st*2.2*dt;
+    head.x=Math.max(-MAP,Math.min(MAP,head.x+Math.sin(head.a)*V()*dt));
+    head.z=Math.max(-MAP,Math.min(MAP,head.z+Math.cos(head.a)*V()*dt));
+    const e=cars[0];e.position.set(head.x,0,head.z);e.rotation.y=head.a;e.userData.x=head.x;e.userData.z=head.z;
+    for(let i=1;i<cars.length;i++){
+      const p=cars[i-1].userData,c=cars[i].userData;let dx=p.x-c.x,dz=p.z-c.z;const L=Math.hypot(dx,dz)||1;
+      c.x=p.x-dx/L*4.6;c.z=p.z-dz/L*4.6;cars[i].position.set(c.x,0,c.z);cars[i].rotation.y=Math.atan2(dx,dz);
+    }
+
+    helpers.forEach(h=>updateHelper(h,dt));
+    updateCompetitors(dt);
+    stepAmbient(dt,false);stepRivals(dt);
+
+    // 15 sn'de bir soru — görev sırasında da gelir
+    if(!S.qOpen){S.qT-=dt;if(S.qT<=0)askQ()}
+
+    if(!S.mission){
+      if(S.mcd>0)S.mcd=Math.max(0,S.mcd-dt);
+      if(S.mcd<=0){
+        const pr=5.5*(1+B.magnet/100);
+        for(let i=ps.length-1;i>=0&&S.pass<cap();i--){
+          if(Math.hypot(ps[i].position.x-head.x,ps[i].position.z-head.z)<pr){takeP(ps[i]);S.pass++}
+        }
+        if(S.pass>=cap())startMission();
+      }
+    }else{
+      S.mission.t-=dt;const s=S.mission.s;
+      if(Math.hypot(s.x-head.x,s.z-head.z)<14){
+        const r=Math.round((18+S.mission.d*.14)*(1+B.income/100));
+        earn(r);S.totalDelivered+=S.pass;beam.visible=false;
+        msg(`🎉 ${s.name} durağına ulaştın! +${r}₺`,3.8);
+        S.mission=null;S.pass=0;S.mcd=4;
+      }else if(S.mission.t<=0){
+        msg('⏰ Süre bitti, yolcular indi.',3.8);S.mission=null;S.pass=0;beam.visible=false;S.mcd=6;
+      }
+    }
+    spawnP();
+
+    ht+=dt;if(ht>=5){ht=0;S.hist.push([S.time,S.helperEarn]);if(S.hist.length>13)S.hist.shift()}
+  }
+  helpers.forEach(placeHelper);
+
+  sun.position.set(head.x+100,200,head.z+80);sun.target.position.set(head.x,0,head.z);
+
+  lt-=dt;if(lt<=0){lt=.3;updateLabels()}
+  rt-=dt;if(rt<=0){rt=1;S.rank=standings().findIndex(x=>x.player)+1}
+
+  pt-=dt;
+  if(!S.pause&&pt<=0){
+    pt=.15;
+    const p=new THREE.Mesh(new THREE.SphereGeometry(.55,7,7),new THREE.MeshBasicMaterial({color:0xeeeeee,transparent:true,opacity:.65}));
+    p.userData={l:0};p.position.set(head.x+Math.sin(head.a)*1.7,4,head.z+Math.cos(head.a)*1.7);sc.add(p);puffs.push(p);
+  }
+  for(let i=puffs.length-1;i>=0;i--){
+    const p=puffs[i];p.userData.l+=dt;p.position.y+=dt*2.4;p.scale.setScalar(1+p.userData.l*1.6);
+    p.material.opacity=Math.max(0,.65-p.userData.l*.35);
+    if(p.userData.l>1.8){sc.remove(p);p.geometry.dispose();p.material.dispose();puffs.splice(i,1)}
+  }
+
+  const showPass=(S.mcd<=0&&!S.mission);
+  ps.forEach((p,i)=>{
+    const near=showPass&&Math.hypot(p.position.x-head.x,p.position.z-head.z)<170;
+    p.visible=near;
+    if(near){p.position.y=1.3+Math.abs(Math.sin(now/260+i))*.35;p.rotation.y=Math.atan2(head.x-p.position.x,head.z-p.position.z);p.userData.arm.rotation.z=2.5+Math.sin(now/130+i)*.4}
+  });
+  beam.material.opacity=.35+Math.sin(now/200)*.1;
+
+  let tx=null,tz=null;
+  if(S.mission){tx=S.mission.s.x;tz=S.mission.s.z}
+  else if(showPass&&S.pass<cap()){const p=nearestP(head.x,head.z);if(p){tx=p.position.x;tz=p.position.z}}
+  let td=0;
+  if(tx!==null){
+    const dx=tx-head.x,dz=tz-head.z;td=Math.hypot(dx,dz)||1;
+    arrow.visible=td>15;arrow.position.set(head.x+dx/td*11,4.2+Math.sin(now/200)*.4,head.z+dz/td*11);
+    arrow.rotation.y=Math.atan2(dx,dz);am.color.setHex(S.mission?0xffd400:0x2ecc71);
+  }else arrow.visible=false;
+
+  cam.position.set(head.x,48,head.z+22);cam.lookAt(head.x,0,head.z);
+
+  const slots=S.stations.filter(s=>s.owned).length*2;
+  $('h1').textContent=`💰 ${S.money}₺`;
+  $('h2').textContent=`🚃 ${S.wagons} vagon · 👥 ${S.pass}/${cap()}`;
+  $('h3').textContent=S.mission?`🚉 ${S.mission.s.name} · ⏱ ${Math.max(0,Math.ceil(S.mission.t))} sn`:(S.mcd>0?`⏳ Bekleme: ${Math.ceil(S.mcd)} sn`:`🎯 Yolcu topla`);
+  $('h6').textContent=S.qOpen?`📝 Soru açık`:`📝 Soru: ${Math.max(0,Math.ceil(S.qT))} sn · 🚃 ${S.correct%QWAG}/${QWAG}`;
+  $('h4').textContent=`🚂 ${TR[S.tr].n}`+(td?` · 🧭 ${Math.round(td)} m`:'');
+  $('h7').textContent=`🤖 ${helpers.length}/${slots} · ≈${Math.round(helperRate())}₺/dk`;
+  $('h5').textContent=`🏢 ${S.companyName} | 🏙️ ${CITY} | 🏆 #${S.rank||'-'}/${NCOMP+1}`;
+
+  renderMaps(showPass);
+  rd.render(sc,cam);
+}
+requestAnimationFrame(loop);
+addEventListener('resize',()=>{rd.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+</script></body></html>
