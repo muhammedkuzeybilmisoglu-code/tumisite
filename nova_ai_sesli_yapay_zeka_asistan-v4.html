@@ -191,7 +191,7 @@
             </div>
 
             <div id="ai-speech-box" class="glass-card rounded-3xl px-5 py-3.5 text-sm sm:text-base text-slate-100 leading-relaxed max-h-36 overflow-y-auto">
-                <span id="ai-speech-text">Merhaba! Ben NOVA AI. İster mikrofonla konuşarak ister aşağıya yazarak bana anında soru sorabilirsin.</span>
+                <span id="ai-speech-text">Merhaba! Ben NOVA AI. Zor mantık bulmacaları, matematik denklemleri, fen, tarih ve yabancı diller dahil her soruyu yanıtlamaya hazırım!</span>
             </div>
         </div>
 
@@ -377,8 +377,465 @@
         };
 
         // ==========================================
-        // 3. YEREL AKILLI CEVAP MOTORU (TÜM DERSLER + MATEMATİK + DİL HOCASI)
+        // 3. ZOR MANTIK BULMACALARI & DERS BİLGİ BANKASI (v4)
         // ==========================================
+        const LOGIC_RIDDLES = [
+            {
+                q: 'Bir inşaatta patron 100 kişiye toplam 100 TL dağıtıyor. Erkeğe 5 TL, kadına 1 TL, çocuğa 5 kuruş verdiğine göre kaç erkek, kaç kadın ve kaç çocuk vardır?',
+                a: 'Cevap: 19 erkek (95 TL), 1 kadın (1 TL) ve 80 çocuk (4 TL). Toplam 19 + 1 + 80 = 100 kişi ve 95 + 1 + 4 = 100 TL eder.'
+            },
+            {
+                q: 'Alt katta 3 elektrik anahtarı, üst katta kapalı odada 3 ampul var. Üst kata yalnızca 1 kez çıkma hakkın varsa hangi anahtarın hangi ampulü yaktığını nasıl bulursun?',
+                a: 'Cevap: 1. anahtarı açıp 5 dakika beklersin (ampul ısınır), sonra kapatırsın. 2. anahtarı açıp hemen yukarı çıkarsın: Yanan ampul 2. anahtara, sönük ama sıcak ampul 1. anahtara, sönük ve soğuk ampul 3. anahtara aittir.'
+            },
+            {
+                q: 'Elinde 9 altın var ve 1 tanesi diğerlerinden hafif (sahte). İki kefeli teraziyi en fazla 2 kez kullanarak sahte altını kesin olarak nasıl bulursun?',
+                a: 'Cevap: Altınları üçerli 3 gruba ayır. İlk tartımda iki grubu tart: Hafif gelen taraf sahte altını içerir; eşitse sahte altın dışarıda kalan 3’lü gruptadır. Seçtiğin 3 altından ikisini 2. tartımda tart: Hafif olan sahtedir, eşitse 3. altın sahtedir.'
+            },
+            {
+                q: 'Bir kurbağa 30 metrelik derin bir kuyunun dibinde. Gündüzleri 3 metre yukarı tırmanıyor, geceleri uyurken 2 metre aşağı kayıyor. Kurbağa kuyudan kaç günde çıkar?',
+                a: 'Cevap: 28 günde çıkar! İlk 27 günde her gün net 1 metre yükselerek 27. metreye ulaşır. 28. günün gündüzünde 3 metre daha tırmanıp 30. metreye ulaşır ve dışarı çıkar, gece kaymaz.'
+            },
+            {
+                q: 'Bir göldeki nilüfer yaprakları her gün 2 katına çıkıyor. Gölün tamamı 48 günde nilüferle kaplandığına göre gölün yarısı kaçıncı günde kaplanmıştır?',
+                a: 'Cevap: 47. günde! Çünkü her gün 2 katına çıktığı için 48. günde tamamı doluyorsa, bir gün önce yani 47. günde tam yarısı doludur.'
+            },
+            {
+                q: 'İki babanın ve iki oğlun balık tutmaya gittiği bir günde herkes birer balık yakaladı ama toplamda sadece 3 balık tutuldu. Bu nasıl mümkün olur?',
+                a: 'Cevap: Grupta sadece 3 kişi vardır: Dede, baba ve oğul. Baba hem dedenin oğlu hem de çocuğun babasıdır.'
+            },
+            {
+                q: 'Sadece 1 saat yanabilen iki adet homojen olmayan (düzensiz yanan) ipin ve bir çakmağın var. Tam olarak 45 dakikayı nasıl ölçersin?',
+                a: 'Cevap: 1. ipi iki ucundan aynı anda, 2. ipi ise tek ucundan yak. 1. ip 30 dakikada tamamen bittiği an 2. ipin diğer ucunu da yak; 2. ipin kalan 30 dakikalık kısmı iki uçtan yandığı için 15 dakikada biter. Toplam 30 + 15 = 45 dakika ölçülür!'
+            },
+            {
+                q: 'Bir yarışı koşarken 2. sıradaki koşucuyu geçersen kaçıncı sıraya yerleşirsin?',
+                a: 'Cevap: 2. sıraya yerleşirsin! Çünkü 2. olan kişinin yerini almış olursun, 1. kişi hala önündedir.'
+            }
+        ];
+
+        const EXTRA_KNOWLEDGE_BASE = [
+            // --- ZOR MANTIK & DENKLEM PROBLEMLERİ ---
+            {
+                keywords: ['5 kuruş', 'erkeğe 5', 'kadına 1', 'inşa yerinde', 'inşaat', '100 tl', '100 kişi'],
+                tr: 'Bu klasik 100 kişi 100 TL denklem sorusunun cevabı: 19 erkek (19×5 = 95 TL), 1 kadın (1×1 = 1 TL) ve 80 çocuktur (80×0,05 = 4 TL). Toplam 19 + 1 + 80 = 100 kişi ve 95 + 1 + 4 = 100 TL eder!',
+                en: 'For 100 people and 100 TL (men 5 TL, women 1 TL, children 0.05 TL): 19 men (95 TL), 1 woman (1 TL), and 80 children (4 TL) = 100 people and 100 TL.'
+            },
+            {
+                keywords: ['ampul', 'anahtar', 'üst kat', 'alt kat'],
+                tr: '3 anahtar 3 ampul sorusunun çözümü: 1. anahtarı açıp 5 dakika bekle ve kapat, sonra 2. anahtarı açıp yukarı çık. Yanan ampul 2’ye, sönük ama sıcak ampul 1’e, soğuk ampul 3’e aittir.',
+                en: 'Turn on switch 1 for 5 minutes then turn it off, turn on switch 2 and go upstairs: lit bulb is 2, warm unlit bulb is 1, cold bulb is 3.'
+            },
+            {
+                keywords: ['sahte altın', 'terazi', '9 altın', '12 altın'],
+                tr: '9 altın ve 1 sahte hafif altın sorusunda altınları 3’erli üç gruba ayır. İlk tartımda iki grubu tartarak sahtenin hangi 3’lüde olduğunu bul, ikinci tartımda o gruptan 2 altını tartarak sahteyi kesinleştir.',
+                en: 'Divide 9 coins into three groups of 3. Weigh two groups first to isolate the lighter group of 3, then weigh two coins from that group.'
+            },
+            {
+                keywords: ['nilüfer', '48 günde', 'gölün yarısı'],
+                tr: 'Nilüfer yaprağı her gün 2 katına çıkıyorsa ve 48. günde gölün tamamını kaplıyorsa, bir gün önce yani 47. günde gölün tam yarısını kaplamıştır.',
+                en: 'If lily pads double every day and cover the lake on day 48, the lake was half full on day 47.'
+            },
+            {
+                keywords: ['kurbağa', 'kuyu', '30 metre', 'tırmanıyor'],
+                tr: '30 metrelik kuyuda gündüz 3 m çıkıp gece 2 m kayan kurbağa 28 günde çıkar. 27. gün sonunda 27. metreye ulaşır, 28. günün gündüzünde 3 m çıkıp 30. metreden dışarı atlar.',
+                en: 'A frog climbing 3m by day and slipping 2m by night in a 30m well escapes on day 28, reaching 27m after 27 days and climbing out on day 28.'
+            },
+            {
+                keywords: ['monty hall', 'üç kapı', 'keçi', 'araba'],
+                tr: 'Monty Hall paradoksunda ilk seçtiğin kapıda kalırsan kazanma olasılığın 1/3, sunucu keçi olan kapıyı açtıktan sonra kapını değiştirirsen kazanma olasılığın 2/3 olur. Değiştirmek her zaman avantajlıdır.',
+                en: 'In the Monty Hall problem, switching doors after a goat is revealed increases your winning probability from 1/3 to 2/3.'
+            },
+            {
+                keywords: ['mantık önerme', 've bağlacı', 'veya bağlacı', 'ise bağlacı', 'de morgan'],
+                tr: 'Mantıkta "ve" (∧) bağlacı yalnızca iki önerme de doğruyken 1 olur; "veya" (∨) bağlacı en az biri doğruyken 1 olur; "ise" (⇒) bağlacı yalnızca 1 ⇒ 0 durumunda 0 değerini alır.',
+                en: 'In propositional logic, AND is true only when both are true, OR is true when at least one is true, and IMPLIES is false only for 1 ⇒ 0.'
+            },
+            {
+                keywords: ['ebob', 'ekok', 'aralarında asal'],
+                tr: 'İki sayının en büyük ortak böleni EBOB, en küçük ortak katı EKOK’tur. İki doğal sayının çarpımı her zaman EBOB ile EKOK’larının çarpımına eşittir; aralarında asal sayıların EBOB’u 1’dir.',
+                en: 'For any two positive integers a and b, a × b = GCD(a, b) × LCM(a, b).'
+            },
+            {
+                keywords: ['işçi problemi', 'havuz problemi', 'birlikte kaç günde'],
+                tr: 'Bir işi tek başına A günde yapan işçi 1 günde işin 1/A kadarını, B günde yapan 1/B kadarını yapar. Birlikte 1 günde (1/A + 1/B) kadarını bitirirler.',
+                en: 'If one worker finishes a job in A days and another in B days, together they complete (1/A + 1/B) of the job per day.'
+            },
+            {
+                keywords: ['hız problemi', 'yol eşittir', 'ortalama hız', 'tren tünel'],
+                tr: 'Temel hareket formülü Yol = Hız × Zaman (x = V · t) şeklindedir. Gidiş-dönüş ortalama hızı ise toplam yolun toplam zamana bölünmesiyle bulunur: 2·V1·V2 / (V1 + V2).',
+                en: 'Distance equals speed times time (x = v · t), and round-trip average speed is 2·v1·v2 / (v1 + v2).'
+            },
+
+            // --- FİZİK ---
+            {
+                keywords: ['newton', 'hareket yasaları', 'eylemsizlik', 'etki tepki'],
+                tr: 'Newton’un üç temel hareket yasası vardır: Eylemsizlik yasası (net kuvvet sıfırsa cisim durumunu korur), Temel yasa (F = m·a) ve Etki-Tepki yasası (her etkiye eşit ve zıt yönlü bir tepki vardır).',
+                en: 'Newton has three laws of motion: inertia, F equals m times a, and action-reaction.'
+            },
+            {
+                keywords: ['yerçekimi', 'kütle çekim', 'yer çekimi'],
+                tr: 'Kütle çekim kuvveti, kütlesi olan tüm cisimlerin birbirini çekmesini sağlar. Dünya yüzeyinde yerçekimi ivmesi yaklaşık 9,8 m/s² kabul edilir.',
+                en: 'Gravity attracts all objects with mass toward each other. On Earth, gravitational acceleration is about 9.8 m/s².'
+            },
+            {
+                keywords: ['ışık hızı', 'ışığın hızı'],
+                tr: 'Işık boşlukta saniyede yaklaşık 299.792 kilometre (yaklaşık 300.000 km/s) hızla yayılır ve evrendeki bilinen en yüksek hız sınırıdır.',
+                en: 'Light travels in a vacuum at about 300,000 kilometers per second, the fastest speed in the universe.'
+            },
+            {
+                keywords: ['enerji korunumu', 'enerjinin korunumu', 'kinetik enerji', 'potansiyel enerji'],
+                tr: 'Enerjinin korunumu yasasına göre enerji yoktan var edilemez, var olan enerji yok edilemez; yalnızca kinetik, potansiyel, ısı veya elektrik gibi farklı türlere dönüşür.',
+                en: 'The law of conservation of energy states that energy cannot be created or destroyed, only transformed from one form to another.'
+            },
+            {
+                keywords: ['elektrik', 'ohm yasası', 'akım', 'voltaj', 'direnç'],
+                tr: 'Ohm yasasına göre bir iletkenden geçen elektrik akımı, uçları arasındaki gerilimle doğru, dirençle ters orantılıdır (V = I · R).',
+                en: 'Ohm’s law states that voltage equals current times resistance (V = I · R).'
+            },
+            {
+                keywords: ['ses hızı', 'ses dalgası', 'frekans', 'desibel'],
+                tr: 'Ses maddesel ortamlarda yayılan mekanik bir dalgadır; boşlukta yayılmaz. Havada 20°C sıcaklıkta hızı saniyede yaklaşık 343 metredir.',
+                en: 'Sound is a mechanical wave that requires a medium to travel; in air at 20°C it moves at about 343 meters per second.'
+            },
+            {
+                keywords: ['termodinamik', 'ısı', 'sıcaklık', 'entropi'],
+                tr: 'Isı, sıcaklık farkından dolayı aktarılan enerjidir ve kalorimetre ile ölçülür; sıcaklık ise ortalama kinetik enerjinin göstergesidir ve termometre ile ölçülür.',
+                en: 'Heat is energy transferred due to temperature difference, while temperature measures average kinetic energy.'
+            },
+            {
+                keywords: ['görelilik', 'einstein', 'izafiyet', 'e=mc2'],
+                tr: 'Albert Einstein’ın Özel Görelilik kuramındaki E = mc² denklemi, kütle ile enerjinin birbirine dönüşebilen eşdeğer kavramlar olduğunu gösterir.',
+                en: 'Albert Einstein’s equation E = mc² shows that mass and energy are interchangeable forms of the same thing.'
+            },
+            {
+                keywords: ['kuantum', 'foton', 'belirsizlik ilkesi'],
+                tr: 'Kuantum fiziği atom altı parçacıkların davranışını inceler. Işık hem dalga hem de foton adı verilen enerji paketçikleri halinde parçacık özelliği gösterir.',
+                en: 'Quantum physics studies subatomic particles, where light exhibits both wave and particle properties.'
+            },
+            {
+                keywords: ['kaldırma kuvveti', 'arşimet', 'özkütle', 'yoğunluk'],
+                tr: 'Arşimet ilkesine göre bir sıvıya batırılan cisme, yerini değiştirdiği sıvının ağırlığına eşit ve yukarı yönlü bir kaldırma kuvveti etki eder.',
+                en: 'Archimedes’ principle states that a fluid exerts an upward buoyant force equal to the weight of the displaced fluid.'
+            },
+
+            // --- KİMYA ---
+            {
+                keywords: ['periyodik tablo', 'element', 'mendeleyev'],
+                tr: 'Periyodik tablo, elementleri artan atom numaralarına göre sıralar. 7 yatay periyot ve 18 dikey gruptan oluşur.',
+                en: 'The periodic table arranges elements by increasing atomic number into 7 periods and 18 groups.'
+            },
+            {
+                keywords: ['asit', 'baz', 'ph'],
+                tr: 'pH değeri 0 ile 7 arasında olan maddeler asidik, tam 7 olanlar nötr (saf su gibi), 7 ile 14 arasında olanlar ise bazik özellik gösterir.',
+                en: 'Substances with a pH below 7 are acidic, 7 is neutral, and above 7 are basic.'
+            },
+            {
+                keywords: ['kimyasal bağ', 'iyonik bağ', 'kovalent bağ', 'metalik bağ'],
+                tr: 'Metal ve ametal atomları arasında elektron alışverişiyle iyonik bağ, ametal atomları arasında elektron ortaklaşmasıyla kovalent bağ oluşur.',
+                en: 'Ionic bonds form by transferring electrons between metals and nonmetals, while covalent bonds share electrons.'
+            },
+            {
+                keywords: ['maddenin halleri', 'erime', 'buharlaşma', 'süblimleşme', 'plazma'],
+                tr: 'Maddenin dört temel hali katı, sıvı, gaz ve plazmadır. Katıdan doğrudan gaza geçişe süblimleşme, gazdan doğrudan katıya geçişe kırağılaşma denir.',
+                en: 'The four fundamental states of matter are solid, liquid, gas, and plasma.'
+            },
+            {
+                keywords: ['mol', 'avogadro', 'kimyasal tepkime'],
+                tr: '1 mol madde, Avogadro sayısı kadar yani 6,02 × 10²³ tane atom veya molekül içerir. Kimyasal tepkimelerde toplam kütle her zaman korunur.',
+                en: 'One mole contains Avogadro’s number (6.02 × 10²³) of particles, and total mass is conserved in chemical reactions.'
+            },
+
+            // --- BİYOLOJİ & İNSAN VÜCUDU ---
+            {
+                keywords: ['solunum', 'oksijenli solunum', 'atp'],
+                tr: 'Hücresel solunum, besinlerin parçalanarak hücrenin enerji birimi olan ATP üretilmesi sürecidir; oksijenli solunumun büyük kısmı mitokondride gerçekleşir.',
+                en: 'Cellular respiration breaks down nutrients to produce ATP, mainly inside the mitochondria.'
+            },
+            {
+                keywords: ['dna', 'rna', 'genetik', 'kromozom', 'nükleotid'],
+                tr: 'DNA, canlıların kalıtsal bilgisini taşıyan çift sarmallı yönetici moleküldür. Adenin timinle, guanin ise sitozinle eşleşir; insanda 46 kromozom bulunur.',
+                en: 'DNA is a double-helix molecule carrying genetic instructions, with Adenine pairing with Thymine and Guanine with Cytosine.'
+            },
+            {
+                keywords: ['mitoz', 'mayoz', 'hücre bölünmesi'],
+                tr: 'Mitoz bölünme vücut hücrelerinde büyüme, gelişme ve onarımı sağlar ve kromozom sayısını sabit tutar. Mayoz ise üreme ana hücrelerinde gerçekleşir ve kromozom sayısını yarıya indirir.',
+                en: 'Mitosis produces identical cells for growth and repair, while meiosis halves chromosome numbers to form gametes.'
+            },
+            {
+                keywords: ['kalp', 'dolaşım sistemi', 'kan', 'alyuvar', 'akyuvar'],
+                tr: 'Kalp dört odacıklı yapısıyla kanı vücuda pompalar. Kanda alyuvarlar oksijen taşır, akyuvarlar bağışıklığı sağlar, kan pulcukları ise pıhtılaşmada görev alır.',
+                en: 'The heart pumps blood through four chambers; red blood cells carry oxygen, white blood cells fight infection, and platelets clot blood.'
+            },
+            {
+                keywords: ['sindirim', 'mide', 'ince bağırsak', 'enzim'],
+                tr: 'Sindirim ağızda başlar; karbonhidratlar ağızda, proteinler midede, yağlar ise ince bağırsakta kimyasal sindirime uğrar ve emilim ince bağırsakta tamamlanır.',
+                en: 'Digestion begins in the mouth, continues in the stomach, and nutrient absorption finishes in the small intestine.'
+            },
+            {
+                keywords: ['sinir sistemi', 'beyin', 'nöron', 'refleks'],
+                tr: 'Merkezi sinir sistemi beyin ve omurilikten oluşur. Beyin öğrenme ve hafızayı yönetirken, omurilik hızlı refleks hareketlerini kontrol eder.',
+                en: 'The central nervous system consists of the brain and spinal cord, transmitting signals via neurons.'
+            },
+            {
+                keywords: ['ekosistem', 'besin zinciri', 'ekoloji', 'biyolojik çeşitlilik'],
+                tr: 'Ekosistemde bitkiler üretici, hayvanlar tüketici, bakteri ve mantarlar ise ayrıştırıcı olarak görev yapar; enerji besin piramidinde yukarı çıktıkça azalır.',
+                en: 'In an ecosystem, producers make food from sunlight, consumers eat other organisms, and decomposers recycle nutrients.'
+            },
+
+            // --- ASTRONOMİ & UZAY ---
+            {
+                keywords: ['güneş sistemi', 'gezegen', 'merkür', 'venüs', 'mars', 'jüpiter', 'satürn'],
+                tr: 'Güneş Sisteminde Güneş’e yakınlık sırasıyla Merkür, Venüs, Dünya, Mars, Jüpiter, Satürn, Uranüs ve Neptün olmak üzere 8 gezegen vardır. En büyüğü Jüpiter’dir.',
+                en: 'The Solar System has 8 planets: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune.'
+            },
+            {
+                keywords: ['kara delik', 'karadelik', 'süpernova', 'galaksi', 'samanyolu'],
+                tr: 'Kara delikler, büyük kütleli yıldızların çökmesiyle oluşan ve ışığın bile kaçamayacağı kadar güçlü kütle çekimine sahip uzay bölgeleridir. Biz Samanyolu galaksisindeyiz.',
+                en: 'Black holes are regions of spacetime where gravity is so strong that nothing, not even light, can escape.'
+            },
+            {
+                keywords: ['ay', 'tutulma', 'güneş tutulması', 'ay tutulması'],
+                tr: 'Ay, Dünya’nın tek doğal uydusudur ve turunu yaklaşık 27,3 günde tamamlar. Ay, Güneş ile Dünya arasına girerse Güneş tutulması; Dünya ikisinin arasına girerse Ay tutulması olur.',
+                en: 'The Moon is Earth’s only natural satellite; solar and lunar eclipses occur when the Sun, Earth, and Moon align.'
+            },
+
+            // --- MATEMATİK & GEOMETRİ ---
+            {
+                keywords: ['pi sayısı', 'pi nedir', 'dairenin alanı', 'çemberin çevresi'],
+                tr: 'Pi sayısı (π) yaklaşık 3,14159’dur. Çemberin çevresi 2·π·r, dairenin alanı ise π·r² formülüyle hesaplanır.',
+                en: 'Pi (π) is approximately 3.14159. A circle’s circumference is 2πr and its area is πr².'
+            },
+            {
+                keywords: ['üçgenin iç açıları', 'üçgen açıları', 'üçgen'],
+                tr: 'Her üçgenin iç açıları toplamı 180 derece, dış açıları toplamı ise 360 derecedir. Dik üçgende hipotenüsün karesi dik kenarların kareleri toplamına eşittir (a² + b² = c²).',
+                en: 'The interior angles of any triangle add up to 180 degrees, and in right triangles a² + b² = c².'
+            },
+            {
+                keywords: ['asal sayı', 'asal sayılar'],
+                tr: 'Asal sayılar yalnızca 1’e ve kendisine tam bölünebilen 1’den büyük doğal sayılardır: 2, 3, 5, 7, 11, 13, 17, 19 şeklinde devam eder. En küçük ve tek çift asal sayı 2’dir.',
+                en: 'Prime numbers are integers greater than 1 divisible only by 1 and themselves, starting with 2, 3, 5, 7, and 11.'
+            },
+            {
+                keywords: ['fibonacci', 'altın oran'],
+                tr: 'Fibonacci dizisi her sayının kendinden önceki iki sayının toplamı olduğu dizidir (1, 1, 2, 3, 5, 8, 13...). Ardışık terimlerin oranı yaklaşık 1,618 olan Altın Oran’a yaklaşır.',
+                en: 'In the Fibonacci sequence, each number is the sum of the two preceding ones, approaching the Golden Ratio (1.618).'
+            },
+            {
+                keywords: ['olasılık', 'faktöriyel', 'permütasyon', 'kombinasyon'],
+                tr: 'Bir olayın olasılığı istenen durum sayısının tüm olası durum sayısına bölünmesiyle bulunur ve 0 ile 1 arasında değer alır. Permütasyonda sıralama önemli, kombinasyonda önemsizdir.',
+                en: 'Probability equals favorable outcomes divided by total possible outcomes, always ranging between 0 and 1.'
+            },
+            {
+                keywords: ['denklem', 'fonksiyon', 'türev', 'integral', 'logaritma'],
+                tr: 'Fonksiyon bir kümedeki her elemanı başka bir kümenin yalnız bir elemanına eşler. Türev bir fonksiyonun anlık değişim hızını, integral ise eğri altındaki alanı hesaplar.',
+                en: 'A derivative measures the instantaneous rate of change of a function, while an integral computes accumulation or area.'
+            },
+
+            // --- TARİH ---
+            {
+                keywords: ['istanbulun fethi', 'fatih sultan mehmet', '1453'],
+                tr: 'İstanbul, 29 Mayıs 1453’te Fatih Sultan Mehmet komutasındaki Osmanlı ordusu tarafından fethedilmiş; Doğu Roma İmparatorluğu sona ermiş, Orta Çağ kapanıp Yeni Çağ başlamıştır.',
+                en: 'Constantinople was conquered on May 29, 1453 by Sultan Mehmed II, marking the end of the Middle Ages.'
+            },
+            {
+                keywords: ['kurtuluş savaşı', '19 mayıs', 'samsun', 'lozan'],
+                tr: 'Kurtuluş Savaşı, Mustafa Kemal Atatürk’ün 19 Mayıs 1919’da Samsun’a çıkmasıyla başlamış; Sakarya ve Büyük Taarruz zaferlerinin ardından 24 Temmuz 1923 Lozan Antlaşması ile tescillenmiştir.',
+                en: 'The Turkish War of Independence started on May 19, 1919 in Samsun and concluded with the Treaty of Lausanne in 1923.'
+            },
+            {
+                keywords: ['cumhuriyetin ilanı', '29 ekim', 'atatürk ilkeleri'],
+                tr: 'Türkiye Cumhuriyeti 29 Ekim 1923’te ilan edilmiş ve Mustafa Kemal Atatürk ilk cumhurbaşkanı seçilmiştir. Atatürk ilkeleri Cumhuriyetçilik, Milliyetçilik, Halkçılık, Devletçilik, Laiklik ve İnkılapçılıktır.',
+                en: 'The Republic of Turkey was proclaimed on October 29, 1923, with Mustafa Kemal Atatürk as its first president.'
+            },
+            {
+                keywords: ['malazgirt', '1071', 'alparslan', 'selçuklu'],
+                tr: '26 Ağustos 1071 Malazgirt Meydan Muharebesi’nde Büyük Selçuklu Sultanı Alparslan Bizans ordusunu yenmiş ve Anadolu’nun kapıları Türklere açılmıştır.',
+                en: 'At the Battle of Manzikert in 1071, Sultan Alp Arslan defeated the Byzantine army, opening Anatolia to Turkish settlement.'
+            },
+            {
+                keywords: ['sanayi devrimi', 'fransız ihtilali', 'rönesans', 'coğrafi keşifler'],
+                tr: '1789 Fransız İhtilali milliyetçilik ve insan hakları fikirlerini dünyaya yaymış, 18. yüzyıldaki Sanayi Devrimi ise buhar gücü ve fabrikalaşmayla modern üretimi başlatmıştır.',
+                en: 'The 1789 French Revolution spread ideas of human rights and nationalism, while the Industrial Revolution transformed manufacturing.'
+            },
+            {
+                keywords: ['göbeklitepe', 'sümerler', 'yazının icadı', 'ilk çağ'],
+                tr: 'Şanlıurfa’daki Göbeklitepe yaklaşık 12.000 yıllık geçmişiyle bilinen en eski tapınak merkezidir. Yazıyı ise MÖ 3200 civarında Mezopotamya’da Sümerler icat etmiştir.',
+                en: 'Göbeklitepe in Turkey is the world’s oldest known temple complex (~12,000 years old), while the Sumerians invented writing around 3200 BCE.'
+            },
+
+            // --- COĞRAFYA ---
+            {
+                keywords: ['mevsimler', 'eksen eğikliği', 'ekinoks', '21 haziran', '21 aralık'],
+                tr: 'Mevsimler, Dünya’nın 23° 27′ eksen eğikliği ve Güneş etrafındaki yıllık hareketi sonucu oluşur. 21 Mart ve 23 Eylül ekinoks tarihlerinde gece ve gündüz süreleri eşitlenir.',
+                en: 'Seasons result from Earth’s 23.5-degree axial tilt and orbit; day and night are equal on the March 21 and September 23 equinoxes.'
+            },
+            {
+                keywords: ['su döngüsü', 'buharlaşma', 'yoğuşma'],
+                tr: 'Su döngüsü; yeryüzündeki suların güneş ısısıyla buharlaşması, atmosferde yoğuşarak bulut oluşturması ve yağmur ya da kar olarak tekrar yeryüzüne dönmesidir.',
+                en: 'The water cycle circulates water through evaporation, condensation into clouds, and precipitation back to Earth.'
+            },
+            {
+                keywords: ['türkiye coğrafyası', 'bölgeler', 'en yüksek dağ', 'en büyük göl', 'en uzun nehir'],
+                tr: 'Türkiye’nin en yüksek dağı Ağrı Dağı (5.137 m), en büyük gölü Van Gölü, sınırları içindeki en uzun nehri Kızılırmak ve en büyük adası Gökçeada’dır.',
+                en: 'Turkey’s highest peak is Mount Ararat (5,137 m), its largest lake is Lake Van, and its longest domestic river is Kızılırmak.'
+            },
+            {
+                keywords: ['deprem', 'fay hattı', 'levha tektoniği', 'tsunami'],
+                tr: 'Yer kabuğunu oluşturan levhaların hareketi sonucu fay hatlarında biriken enerjinin aniden boşalmasıyla deprem oluşur; şiddeti ve büyüklüğü sismograf ile ölçülür.',
+                en: 'Earthquakes occur when tectonic plates shift along fault lines and suddenly release stored seismic energy.'
+            },
+            {
+                keywords: ['atmosfer', 'ozon tabakası', 'sera etkisi', 'küresel ısınma'],
+                tr: 'Atmosferin yüzde 78’i azot, yüzde 21’i oksijen ve yüzde 1’i diğer gazlardan oluşur. Ozon tabakası zararlı morötesi güneş ışınlarını süzer.',
+                en: 'Earth’s atmosphere is 78% nitrogen and 21% oxygen, with the ozone layer shielding life from harmful ultraviolet radiation.'
+            },
+
+            // --- TÜRKÇE & EDEBİYAT ---
+            {
+                keywords: ['edebiyat', 'yunus emre', 'mevlana', 'fuzuli', 'nazım hikmet', 'orhan veli'],
+                tr: 'Türk edebiyatı İslamiyet Öncesi, İslamiyet Etkisinde Gelişen (Halk ve Divan) ve Batı Etkisinde Gelişen Türk Edebiyatı olmak üzere üç ana döneme ayrılır.',
+                en: 'Turkish literature spans Pre-Islamic, Folk and Divan traditions, and Modern literature influenced by Western movements.'
+            },
+            {
+                keywords: ['söz sanatları', 'benzetme', 'kişileştirme', 'abartma', 'tezat'],
+                tr: 'Başlıca söz sanatları teşbih (benzetme), teşhis (kişileştirme), intak (konuşturma), mübalağa (abartma) ve tezat (zıtlık) sanatlarıdır.',
+                en: 'Key figures of speech include simile, personification, hyperbole, and contrast.'
+            },
+            {
+                keywords: ['cümle ögeleri', 'özne', 'yüklem', 'nesne', 'dolaylı tümleç'],
+                tr: 'Cümlenin temel ögeleri yüklem ve öznedir; yardımcı ögeler ise nesne, yer tamlayıcısı (dolaylı tümleç) ve zarf tümlecidir.',
+                en: 'The core elements of a Turkish sentence are the predicate (yüklem) and subject (özne), supported by objects and adverbials.'
+            },
+
+            // --- BİLİŞİM, YAZILIM & YAPAY ZEKA ---
+            {
+                keywords: ['yapay zeka', 'machine learning', 'makine öğrenmesi', 'algoritma', 'derin öğrenme'],
+                tr: 'Yapay zeka, bilgisayarların verilerden öğrenerek akıl yürütme, dil anlama ve problem çözme görevlerini yapmasını sağlar. Algoritma ise bir sorunu çözmek için izlenen adım adım yol haritasıdır.',
+                en: 'Artificial intelligence allows machines to learn from data and solve problems using step-by-step algorithms.'
+            },
+            {
+                keywords: ['internet', 'html', 'css', 'javascript', 'python', 'programlama'],
+                tr: 'Web sayfalarının iskeleti HTML, tasarımı CSS, etkileşimi ise JavaScript ile oluşturulur. Python ise yapay zeka ve veri biliminde en yaygın kullanılan programlama dillerindendir.',
+                en: 'Websites use HTML for structure, CSS for styling, and JavaScript for interactivity, while Python leads in AI and data science.'
+            },
+            {
+                keywords: ['siber güvenlik', 'şifre', 'virüs', 'yapay zeka güvenliği'],
+                tr: 'Siber güvenlikte güçlü ve benzersiz parolalar kullanmak, iki aşamalı doğrulamayı açmak ve şüpheli bağlantılara tıklamamak kişisel verileri korumanın temelidir.',
+                en: 'Strong unique passwords and two-factor authentication are foundational practices in cybersecurity.'
+            },
+
+            // --- EKONOMİ, FELSEFE, SANAT & GENEL KÜLTÜR ---
+            {
+                keywords: ['enflasyon', 'arz talep', 'ekonomi', 'faiz', 'borsa'],
+                tr: 'Ekonomide fiyatlar genel düzeyinin sürekli artmasına enflasyon denir. Bir malın arzı sabitken talebi artarsa fiyatı yükselme eğilimi gösterir.',
+                en: 'Inflation is a sustained rise in general price levels, while prices generally increase when demand exceeds supply.'
+            },
+            {
+                keywords: ['felsefe', 'sokrates', 'platon', 'aristoteles', 'descartes'],
+                tr: 'Felsefe varlık, bilgi ve değerler üzerine eleştirel düşünme etkinliğidir. Sokrates "Tek bildiğim hiçbir şey bilmediğimdir", Descartes ise "Düşünüyorum, öyleyse varım" sözüyle tanınır.',
+                en: 'Philosophy examines existence, knowledge, and ethics, famously shaped by thinkers like Socrates, Plato, Aristotle, and Descartes.'
+            },
+            {
+                keywords: ['müzik', 'nota', 'sol anahtarı', 'beethoven', 'mozart'],
+                tr: 'Batı müziğinde yedi temel nota vardır: Do, Re, Mi, Fa, Sol, La ve Si. Beethoven, Mozart ve Bach klasik müziğin en önemli bestecileri arasındadır.',
+                en: 'Western music is built on seven basic notes: Do, Re, Mi, Fa, Sol, La, and Si.'
+            },
+            {
+                keywords: ['sağlıklı yaşam', 'vitamin', 'uyku', 'beslenme', 'su içmek'],
+                tr: 'Sağlıklı bir yaşam için dengeli beslenmek, günde ortalama 2-2,5 litre su içmek, düzenli hareket etmek ve yaşa uygun 7-9 saat kaliteli uyku almak gerekir.',
+                en: 'A healthy lifestyle relies on balanced nutrition, adequate hydration, regular physical activity, and 7 to 9 hours of sleep.'
+            }
+        ];
+
+        function findInExtraKnowledge(normalizedQuery, langCode) {
+            let bestMatch = null;
+            let bestScore = 0;
+
+            for (const item of EXTRA_KNOWLEDGE_BASE) {
+                let score = 0;
+                for (const kw of item.keywords) {
+                    if (normalizedQuery.includes(kw)) {
+                        score += kw.length;
+                    }
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMatch = item;
+                }
+            }
+
+            if (!bestMatch) return null;
+
+            if (langCode === 'tr-TR') {
+                return { text: bestMatch.tr, trSubtitle: '' };
+            }
+            return {
+                text: bestMatch.en || bestMatch.tr,
+                trSubtitle: bestMatch.tr
+            };
+        }
+
+        // ==========================================
+        // 4. YEREL AKILLI CEVAP & ZOR MANTIK / MATEMATİK MOTORU
+        // ==========================================
+        let lastAskedRiddleIndex = -1;
+
+        function solveCustomThreeGroupPuzzle(q) {
+            if (!/(erkek|kadın|çocuk|kuruş)/.test(q) || !/(100|toplam|patron|dağıt|verebiliyor)/.test(q)) {
+                return null;
+            }
+            if (/(5\s*tl|erkeğe\s*5)/.test(q) && /(1\s*tl|kadına\s*1)/.test(q) && /(5\s*kuruş|çocuğa\s*5)/.test(q)) {
+                return 'Denklem kurduğumuzda: E + K + Ç = 100 kişi ve 5E + 1K + 0,05Ç = 100 TL olur. İkinci denklemi 20 ile çarpıp ilk denklemi çıkarırsak 99E + 19K = 1900 elde ederiz. Buradan tek tam sayı çözümü: 19 erkek (95 TL), 1 kadın (1 TL) ve 80 çocuk (4 TL) çıkar!';
+            }
+            return null;
+        }
+
+        function evaluateAdvancedMath(q) {
+            const factMatch = q.match(/\b(\d{1,2})\s*(?:!|faktöriyel)\b/);
+            if (factMatch) {
+                const n = parseInt(factMatch[1], 10);
+                if (n >= 0 && n <= 20) {
+                    let res = 1;
+                    for (let i = 2; i <= n; i++) res *= i;
+                    return `${n}! (faktöriyel) işleminin sonucu ${res.toLocaleString('tr-TR')} eder.`;
+                }
+            }
+
+            const sqrtMatch = q.match(/(?:karekökü?|kök|√)\s*(\d+(?:[.,]\d+)?)/);
+            if (sqrtMatch) {
+                const num = parseFloat(sqrtMatch[1].replace(',', '.'));
+                if (num >= 0) {
+                    const root = Math.sqrt(num);
+                    const formatted = Number.isInteger(root) ? root : root.toFixed(4);
+                    return `${num} sayısının karekökü ${formatted} eder.`;
+                }
+            }
+
+            const pctMatch = q.match(/(\d+(?:[.,]\d+)?)\s*(?:['’]?(?:[ıiuü]n|[n]?[ıiuü]n))?\s*%\s*(\d+(?:[.,]\d+)?)/) ||
+                             q.match(/(\d+(?:[.,]\d+)?)\s*yüzde\s*(\d+(?:[.,]\d+)?)/);
+            if (pctMatch) {
+                const base = parseFloat(pctMatch[1].replace(',', '.'));
+                const pct = parseFloat(pctMatch[2].replace(',', '.'));
+                const val = (base * pct) / 100;
+                const formatted = Number.isInteger(val) ? val : val.toFixed(2);
+                return `${base} sayısının %${pct} oranı ${formatted} eder.`;
+            }
+
+            const powMatch = q.match(/(\d+(?:[.,]\d+)?)\s*(?:\^|\*\*|üzeri|üssü)\s*(\d+(?:[.,]\d+)?)/);
+            if (powMatch) {
+                const base = parseFloat(powMatch[1].replace(',', '.'));
+                const exp = parseFloat(powMatch[2].replace(',', '.'));
+                const val = Math.pow(base, exp);
+                if (isFinite(val)) {
+                    const formatted = Number.isInteger(val) ? val : val.toFixed(4);
+                    return `${base} üzeri ${exp} işleminin sonucu ${formatted} eder.`;
+                }
+            }
+
+            return null;
+        }
+
         function generateOfflineSmartAnswer(userText) {
             const q = userText.toLowerCase().trim();
             const lang = appState.currentLang.code;
@@ -386,7 +843,33 @@
             const timeStr = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
             const dateStr = now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
 
-            // 1. Matematik İşlemleri (Sembollü ve Sözel: 1+1, 1 artı 1, 5 çarpı 4, 20 bölü 5 vb.)
+            if (lang === 'tr-TR') {
+                if (/(mantık sorusu sor|zor soru sor|bilmece sor|zeka sorusu sor|bir soru sor)/.test(q)) {
+                    lastAskedRiddleIndex = (lastAskedRiddleIndex + 1) % LOGIC_RIDDLES.length;
+                    const riddle = LOGIC_RIDDLES[lastAskedRiddleIndex];
+                    return {
+                        text: `İşte zor bir mantık sorusu: ${riddle.q} (Cevabını görmek için "cevabı ne" yazabilirsin!)`,
+                        trSubtitle: ''
+                    };
+                }
+                if (/(cevabı ne|çözümü ne|cevap ne|çözüm ne)/.test(q) && lastAskedRiddleIndex >= 0) {
+                    return {
+                        text: LOGIC_RIDDLES[lastAskedRiddleIndex].a,
+                        trSubtitle: ''
+                    };
+                }
+
+                const customPuzzleRes = solveCustomThreeGroupPuzzle(q);
+                if (customPuzzleRes) {
+                    return { text: customPuzzleRes, trSubtitle: '' };
+                }
+
+                const advMathRes = evaluateAdvancedMath(q);
+                if (advMathRes) {
+                    return { text: advMathRes, trSubtitle: '' };
+                }
+            }
+
             const numberWords = {
                 'sıfır': '0', 'bir': '1', 'iki': '2', 'üç': '3', 'dört': '4',
                 'beş': '5', 'altı': '6', 'yedi': '7', 'sekiz': '8', 'dokuz': '9', 'on': '10'
@@ -408,7 +891,9 @@
 
             if (mathMatch || (/^[\d+\-*/().]+$/.test(pureMathExpr) && /[\d]/.test(pureMathExpr) && /[+\-*/]/.test(pureMathExpr))) {
                 try {
-                    const exprToEval = mathMatch ? `${mathMatch[1]} ${mathMatch[2]} ${mathMatch[3]}` : pureMathExpr;
+                    const exprToEval = /^[\d+\-*/().]+$/.test(pureMathExpr) && /[+\-*/]/.test(pureMathExpr)
+                        ? pureMathExpr
+                        : `${mathMatch[1]} ${mathMatch[2]} ${mathMatch[3]}`;
                     const val = Function(`"use strict"; return (${exprToEval})`)();
                     if (typeof val === 'number' && isFinite(val)) {
                         const resText = Number.isInteger(val) ? val : val.toFixed(2);
@@ -423,6 +908,10 @@
                     }
                 } catch (e) {}
             }
+
+            // Genişletilmiş Bilgi Bankası Kontrolü
+            const extraMatch = findInExtraKnowledge(q, lang);
+            if (extraMatch) return extraMatch;
 
             // 2. Türkçe Tüm Dersler & Sohbet Bilgi Bankası
             if (lang === 'tr-TR') {
@@ -440,29 +929,18 @@
                 if (/(fotosentez|bitki)/.test(q)) return { text: `Fotosentez, bitkilerin güneş ışığı, su ve karbondioksit kullanarak besin ve oksijen üretmesidir. Klorofil sayesinde gerçekleşir.`, trSubtitle: '' };
                 if (/(atom|proton|nötron|elektron)/.test(q)) return { text: `Atom, maddenin temel yapı taşıdır. Çekirdeğinde pozitif yüklü protonlar ve yüksüz nötronlar bulunur, çevresinde negatif yüklü elektronlar döner.`, trSubtitle: '' };
                 if (/(hücre|mitoz|mayoz|dna)/.test(q)) return { text: `Hücre, canlıların en küçük yapı ve işlev birimidir. Mitoz bölünme büyüme ve onarımı sağlar, mayoz ise üreme hücrelerini oluşturur.`, trSubtitle: '' };
-                if (/(pisagor|üçgen|alan|çevre|asal)/.test(q)) return { text: `Dik üçgende Pisagor teoremi a kare artı b kare eşittir c kare şeklindedir. Asal sayılar ise yalnızca bire ve kendisine bölünebilen birden büyük sayılardır.`, trSubtitle: '' };
+                if (/(pisagor|üçgen|alan|çevre)/.test(q)) return { text: `Dik üçgende Pisagor teoremi a kare artı b kare eşittir c kare şeklindedir. Çevre şeklin dış kenarlarının toplamı, alan ise kapladığı yüzeydir.`, trSubtitle: '' };
                 if (/(tarih|atatürk|cumhuriyet|osmanlı|istanbul)/.test(q)) return { text: `Türkiye Cumhuriyeti 29 Ekim 1923 tarihinde Mustafa Kemal Atatürk önderliğinde ilan edilmiştir. Tarih, geçmişteki olayları neden ve sonuçlarıyla inceler.`, trSubtitle: '' };
-                if (/(coğrafya|iklim|başkent|kıta|okyanus|deprem)/.test(q)) return { text: `Dünyada yedi kıta ve beş okyanus bulunur. Türkiye'nin başkenti Ankara'dır ve ülkemizde üç farklı iklim tipi görülür.`, trSubtitle: '' };
+                if (/(coğrafya|iklim|başkent|kıta|okyanus|deprem)/.test(q)) return { text: `Dünyada yedi kıta ve beş okyanus bulunur. Türkiye'nin başkenti Ankara'dır ve ülkemizde Karadeniz, Akdeniz ve Karasal iklim görülür.`, trSubtitle: '' };
                 if (/(türkçe|isim|fiil|sıfat|zarf|mecaz|deyimler)/.test(q)) return { text: `Türkçede varlıkları karşılayan sözcüklere isim, iş ve hareket bildiren sözcüklere fiil, isimleri niteleyen veya belirten sözcüklere sıfat denir.`, trSubtitle: '' };
 
                 return {
-                    text: `Bu konuda sana yardımcı olabilirim! Matematik, Fen, Tarih, Coğrafya veya Türkçe derslerinden istediğin soruyu daha açık yazabilirsin.`,
+                    text: `"${userText}" konusu hakkında Matematik, Fizik, Kimya, Biyoloji, Uzay, Tarih, Coğrafya, Edebiyat, Bilişim, Ekonomi veya Felsefe başlıklarından spesifik bir kavram sorabilir; ya da sağ üstten yabancı dil hocası seçerek dil pratiği yapabilirsin!`,
                     trSubtitle: ''
                 };
             }
 
             // 3. Yabancı Dil Hocası Modu Yanıtları (Türkçe Soruları da Anlayıp Hedef Dilde Okur)
-            const targetNames = {
-                'en-US': { en: 'English', tr: 'İngilizce', hi: 'Hello' },
-                'de-DE': { en: 'German', tr: 'Almanca', hi: 'Hallo' },
-                'es-ES': { en: 'Spanish', tr: 'İspanyolca', hi: '¡Hola!' },
-                'fr-FR': { en: 'French', tr: 'Fransızca', hi: 'Bonjour !' },
-                'ja-JP': { en: 'Japanese', tr: 'Japonca', hi: 'こんにちは！' },
-                'ar-SA': { en: 'Arabic', tr: 'Arapça', hi: 'مرحباً!' }
-            };
-            const tMeta = targetNames[lang] || targetNames['en-US'];
-
-            // "X nasıl denir / nasıl söylenir / çevir / ne demek" sorularını doğrudan yakala
             const howToSayMatch = q.match(/(?:["“']?(.+?)["”']?\s*)?(?:nasıl\s+(?:denir|söylenir|okunur|yazılır)|çevir|ingilizce\s+ne|japonca\s+ne|almanca\s+ne|ispanyolca\s+ne|fransızca\s+ne|arapça\s+ne|ne\s+demek)/i);
             if (howToSayMatch) {
                 let rawPhrase = (howToSayMatch[1] || q)
@@ -511,7 +989,6 @@
                     }
                 }
 
-                // Bilinmeyen bir ifade sorulduğunda da kopya/ezber değil, ilgili kelimeye odaklı yanıt ver
                 if (lang === 'en-US') {
                     return {
                         text: `To talk about "${cleanPhrase}" in English, try saying: "Let us talk about ${cleanPhrase}." What exact part do you want to practice?`,
@@ -592,7 +1069,6 @@
                 }
             }
 
-            // Sorulan konuya göre mantıklı ve doğrudan yanıt (ezber şablon yerine konuya özel cevap)
             if (/(kelime|sözcük|vocab|word|öğret|örnek)/.test(q)) {
                 const samples = {
                     'en-US': { text: 'Here are three useful English words: apple (elma), book (kitap), friend (arkadaş). Try making a sentence with one!', tr: 'Üç faydalı İngilizce kelime: apple (elma), book (kitap), friend (arkadaş). Biriyle cümle kurmayı dene!' },
@@ -671,6 +1147,19 @@
             }
 
             const apiKey = "";
+            if (!apiKey) {
+                const offlineObj = generateOfflineSmartAnswer(userText);
+                appState.chatHistory.push({
+                    role: 'user',
+                    parts: [{ text: userText }]
+                });
+                appState.chatHistory.push({
+                    role: 'model',
+                    parts: [{ text: offlineObj.text }]
+                });
+                return { text: offlineObj.text, trSubtitle: offlineObj.trSubtitle };
+            }
+
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
             const isForeignLang = appState.currentLang.code !== 'tr-TR';
 
@@ -766,7 +1255,6 @@ KESİN KURALLAR:
 
             if (!langVoices.length) return null;
 
-            // Doğal / Neural / Yüksek kaliteli sesleri önceliklendir
             const priorityKeywords = ['natural', 'neural', 'online', 'google', 'yelda', 'samantha', 'aria', 'siri', 'premium', 'enhanced', 'microsoft'];
             let bestVoice = langVoices[0];
             let bestScore = -1;
@@ -821,7 +1309,6 @@ KESİN KURALLAR:
 
             stopAllSpeech();
 
-            // Metni cümlelere bölerek ilk cümleyi milisaniyeler içinde okutmaya başla
             const sentences = text.match(/[^.!?。！？]+[.!?。！？]*/g) || [text];
             appState.speechQueue = sentences.map(s => s.trim()).filter(Boolean);
             processNextSentenceInQueue();
@@ -1105,7 +1592,6 @@ KESİN KURALLAR:
             toggleLanguageDropdown();
         });
 
-        // Ses Tonu / Hız Ayarı Popover
         document.getElementById('btn-open-voice-settings').addEventListener('click', (e) => {
             e.stopPropagation();
             document.getElementById('tutor-dropdown').classList.add('hidden');
@@ -1145,7 +1631,6 @@ KESİN KURALLAR:
             speakResponse(appState.currentLang.testPhrase, appState.currentLang.testPhraseTr || '');
         });
 
-        // Dışarı tıklayınca açılır sekmeleri kapat
         document.addEventListener('click', (e) => {
             if (!e.target.closest('#tutor-dropdown') && !e.target.closest('#btn-toggle-tutor')) {
                 document.getElementById('tutor-dropdown').classList.add('hidden');
@@ -1165,7 +1650,6 @@ KESİN KURALLAR:
             if (!appState.ttsEnabled) stopAllSpeech();
         });
 
-        // AI İsim Değiştirme (localStorage'a kaydeder)
         document.getElementById('btn-rename-ai').addEventListener('click', () => {
             document.getElementById('rename-input').value = appState.aiName;
             document.getElementById('rename-modal').classList.remove('hidden');
@@ -1184,7 +1668,6 @@ KESİN KURALLAR:
             document.getElementById('rename-modal').classList.add('hidden');
         });
 
-        // Sohbet Geçmişi Çekmecesi
         document.getElementById('btn-toggle-history').addEventListener('click', () => {
             document.getElementById('history-drawer').classList.remove('hidden');
         });
@@ -1317,20 +1800,20 @@ KESİN KURALLAR:
             const cy = orbHeight * 0.52;
             const baseR = Math.min(orbWidth, orbHeight) * (orbWidth < 640 ? 0.17 : 0.14);
 
-            let primaryColor = '56, 189, 248'; // Sky
+            let primaryColor = '56, 189, 248';
             let pulseAmp = 5;
             let waveSpeed = 2.2;
 
             if (appState.mode === 'LISTENING') {
-                primaryColor = '52, 211, 153'; // Emerald
+                primaryColor = '52, 211, 153';
                 pulseAmp = 14;
                 waveSpeed = 5.5;
             } else if (appState.mode === 'THINKING') {
-                primaryColor = '168, 85, 247'; // Purple
+                primaryColor = '168, 85, 247';
                 pulseAmp = 10;
                 waveSpeed = 7.0;
             } else if (appState.mode === 'SPEAKING') {
-                primaryColor = '99, 102, 241'; // Indigo
+                primaryColor = '99, 102, 241';
                 pulseAmp = 18;
                 waveSpeed = 6.5;
             }
@@ -1373,6 +1856,9 @@ KESİN KURALLAR:
         }
 
         window.onload = function () {
+            if (appState.aiName) {
+                document.getElementById('ai-name-display').textContent = appState.aiName;
+            }
             getBestNaturalVoice(appState.currentLang.code);
             requestAnimationFrame(renderOrbAnimation);
         };

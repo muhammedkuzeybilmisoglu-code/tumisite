@@ -1,0 +1,2657 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Vahşi Batı Çarpım Koşusu — 3D Low-Poly</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: 'Inter', sans-serif;
+      background: #1b0e08;
+      color: #fef3c7;
+    }
+
+    .font-western {
+      font-family: 'Cinzel Decorative', cursive;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      padding-top: max(0.6rem, env(safe-area-inset-top));
+      padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+      padding-left: max(0.65rem, env(safe-area-inset-left));
+      padding-right: max(0.65rem, env(safe-area-inset-right));
+    }
+
+    .pointer-events-auto {
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: rgba(28, 14, 7, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(251, 191, 36, 0.35);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .western-card {
+      background: linear-gradient(165deg, rgba(41, 20, 10, 0.94), rgba(22, 10, 5, 0.96));
+      backdrop-filter: blur(12px);
+      border: 2px solid rgba(251, 191, 36, 0.45);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .western-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease, filter 0.14s ease;
+    }
+
+    .western-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+    }
+
+    .western-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    @keyframes pulseBanner {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.025); }
+    }
+
+    .animate-question {
+      animation: pulseBanner 2.2s ease-in-out infinite;
+    }
+
+    @keyframes floatPopup {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 10px) scale(0.85);
+      }
+      20% {
+        opacity: 1;
+        transform: translate(-50%, -4px) scale(1.05);
+      }
+      80% {
+        opacity: 1;
+        transform: translate(-50%, -26px) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -42px) scale(0.95);
+      }
+    }
+
+    .floating-popup {
+      animation: floatPopup 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Three.js Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Screen Feedback Flash -->
+  <div id="flash-overlay"></div>
+
+  <!-- Floating Score / Status Popups -->
+  <div id="popup-container" class="fixed inset-0 z-20 pointer-events-none overflow-hidden"></div>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-banner" class="fixed bottom-24 sm:bottom-28 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-200 px-4 py-2 rounded-2xl bg-amber-950/95 border border-amber-300/60 text-amber-100 text-xs sm:text-sm font-bold shadow-xl">
+    Mesaj
+  </div>
+
+  <!-- Main UI Layer -->
+  <div id="ui-layer" class="flex flex-col justify-between p-3 sm:p-5">
+    <!-- TOP HUD BAR -->
+    <header id="hud-bar" class="w-full max-w-7xl mx-auto flex flex-col gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <!-- Left Stats: Lives, Score, Coins, Combo -->
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+          <div id="hud-lives-box" class="hud-pill rounded-2xl px-3 py-1.5 sm:px-3.5 sm:py-2 flex items-center gap-1">
+            <span id="hud-hearts" class="text-base sm:text-lg tracking-tight">❤️❤️❤️</span>
+          </div>
+
+          <div class="hud-pill rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2">
+            <span class="text-xs uppercase tracking-wider text-amber-300/80 font-bold">Puan</span>
+            <span id="hud-score" class="font-western text-lg sm:text-2xl font-bold text-amber-300">0</span>
+          </div>
+
+          <div class="hud-pill rounded-2xl px-3 py-1.5 sm:px-3.5 sm:py-2 flex items-center gap-1.5 border-yellow-400/40">
+            <span class="text-sm sm:text-base">🪙</span>
+            <span id="hud-coins" class="font-western text-base sm:text-xl font-bold text-yellow-300">0</span>
+          </div>
+
+          <div id="hud-combo-badge" class="hud-pill rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 flex items-center gap-1 border-emerald-400/50 bg-emerald-950/75">
+            <span class="text-xs font-extrabold text-emerald-300">SERİ</span>
+            <span id="hud-combo" class="font-western text-sm sm:text-base font-bold text-white">x1</span>
+          </div>
+        </div>
+
+        <!-- Center Multiplication Question Banner -->
+        <div class="order-3 sm:order-2 w-full sm:w-auto flex justify-center">
+          <div class="animate-question rounded-2xl px-5 py-2 sm:px-7 sm:py-2.5 bg-gradient-to-b from-amber-500 to-orange-600 border-2 border-amber-200 shadow-xl flex items-center gap-3">
+            <span class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-amber-950 bg-amber-200/90 px-2 py-0.5 rounded-lg">
+              ÇARPIM
+            </span>
+            <span id="hud-question" class="font-western text-2xl sm:text-4xl font-bold text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)] tracking-wide">
+              7 × 8 = ?
+            </span>
+          </div>
+        </div>
+
+        <!-- Right Action Buttons: Cosmetics, Sound, Menu -->
+        <div class="order-2 sm:order-3 flex items-center gap-2 pointer-events-auto">
+          <button id="btn-hud-cosmetics" type="button" class="western-btn hud-pill rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold text-yellow-200 hover:text-white border-yellow-400/50 flex items-center gap-1.5 cursor-pointer" title="Kozmetik Dolabı">
+            <span>🎩</span>
+            <span class="hidden sm:inline">Kozmetik</span>
+          </button>
+          <button id="btn-sound" type="button" class="western-btn hud-pill rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold text-amber-200 flex items-center gap-1.5 cursor-pointer" title="Ses Efektleri">
+            <span id="sound-icon">🔊</span>
+            <span id="sound-label" class="hidden md:inline">Ses Açık</span>
+          </button>
+          <button id="btn-menu" type="button" class="western-btn hud-pill rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold text-amber-200 hover:text-white flex items-center gap-1.5 cursor-pointer">
+            <span>🏠</span>
+            <span class="hidden sm:inline">Menü</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Multiplayer Live Scoreboard Strip (visible in multi mode during play) -->
+      <div id="multi-scoreboard" class="hidden flex-wrap items-center justify-center gap-2 sm:gap-3 pointer-events-none">
+        <!-- Populated dynamically -->
+      </div>
+    </header>
+
+    <!-- START / MODE SELECTION OVERLAY -->
+    <section id="menu-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 bg-black/55 backdrop-blur-[3px] overflow-y-auto pointer-events-auto">
+      <div class="western-card w-full max-w-3xl rounded-3xl p-4 sm:p-7 my-auto flex flex-col gap-4 sm:gap-5">
+        <div class="text-center space-y-1">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold uppercase tracking-wider">
+            <span>🌵</span>
+            <span>3D Low-Poly Vahşi Batı Koşusu</span>
+          </div>
+          <h1 class="font-western text-2xl sm:text-4xl md:text-5xl font-black text-amber-300 drop-shadow-[0_4px_12px_rgba(0,0,0,0.7)]">
+            Vahşi Batı Çarpım Koşusu
+          </h1>
+          <p class="text-xs sm:text-sm text-amber-100/80 max-w-xl mx-auto">
+            Yukarıdaki çarpım sorusunun doğru sonucunu taşıyan engele yönel! Doğru engelden atlarsan <b>ek puan ve altın</b> kazanırsın; yanlış engelden atlarsan <b>takılırsın</b>!
+          </p>
+        </div>
+
+        <!-- Mode & Multiplication Range Selectors -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+          <!-- Player Mode -->
+          <div class="rounded-2xl bg-black/35 border border-amber-400/25 p-3.5 flex flex-col gap-2.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">🎮 Oyuncu Modu</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="mode-single-btn" type="button" class="western-btn px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-amber-950 border border-amber-200 cursor-pointer">
+                🤠 Tek Oyunculu
+              </button>
+              <button id="mode-multi-btn" type="button" class="western-btn px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border border-amber-400/30 cursor-pointer">
+                🐎🐎 Çok Oyunculu
+              </button>
+            </div>
+
+            <!-- Multiplayer Submode Selector -->
+            <div id="multi-submode-box" class="hidden pt-1 border-t border-amber-400/15 flex flex-col gap-1.5">
+              <span class="text-[11px] font-bold text-amber-200/80">Çok Oyunculu Türü:</span>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="submode-bots-btn" type="button" class="western-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white border border-emerald-300/60 cursor-pointer">
+                  🤖 Bot Yarışı
+                </button>
+                <button id="submode-local2p-btn" type="button" class="western-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-stone-800/90 text-amber-200 border border-amber-400/25 cursor-pointer">
+                  👥 2 Oyuncu (A/D/W &amp; ◀/▶/▲)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Multiplication Table Range -->
+          <div class="rounded-2xl bg-black/35 border border-amber-400/25 p-3.5 flex flex-col gap-2.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">✖️ Çarpım Tablosu Aralığı</span>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-range="2-5" type="button" class="range-btn western-btn px-2.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border border-amber-400/30 cursor-pointer">
+                2 × 5
+              </button>
+              <button data-range="2-9" type="button" class="range-btn western-btn px-2.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-amber-950 border border-amber-200 cursor-pointer">
+                2 × 9
+              </button>
+              <button data-range="6-10" type="button" class="range-btn western-btn px-2.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border border-amber-400/30 cursor-pointer">
+                6 × 10
+              </button>
+            </div>
+            <p class="text-[11px] text-amber-100/70">
+              Seçili aralıktaki çarpım sorularıyla hızlanan vahşi batı parkuru.
+            </p>
+          </div>
+        </div>
+
+        <!-- Quick Controls & Start CTA -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-amber-200/90">
+            <button id="btn-open-cosmetics" type="button" class="western-btn px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-800/95 to-yellow-900/95 hover:from-amber-700 hover:to-yellow-800 border border-yellow-400/50 text-yellow-200 font-bold flex items-center gap-1.5 cursor-pointer">
+              <span>🎩</span>
+              <span>Kozmetik Dolabı</span>
+              <span class="px-1.5 py-0.5 rounded-md bg-black/50 text-yellow-300 font-western">
+                🪙 <span id="menu-coins">0</span>
+              </span>
+            </button>
+            <span class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10"><b>◀/▶</b> veya <b>A/D</b> Şerit</span>
+            <span class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10"><b>Boşluk / W / ▲</b> Zıpla</span>
+          </div>
+
+          <button id="btn-start-game" type="button" class="western-btn w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-b from-amber-400 via-amber-500 to-orange-600 border-2 border-amber-100 text-amber-950 font-western text-xl font-bold shadow-[0_10px_25px_rgba(245,158,11,0.45)] cursor-pointer">
+            KOŞUYA BAŞLA 🤠
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- COSMETICS WARDROBE MODAL -->
+    <div id="cosmetics-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md overflow-y-auto pointer-events-auto">
+      <div class="western-card w-full max-w-4xl rounded-3xl p-4 sm:p-6 my-auto max-h-[92vh] overflow-y-auto">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-400/25">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-yellow-300">🤠 Vahşi Batı Stil &amp; Ekipman</div>
+            <h2 class="font-western text-2xl sm:text-3xl font-bold text-amber-100">Kozmetik Dolabı</h2>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <div class="hud-pill rounded-2xl px-3.5 py-2 flex items-center gap-1.5 border-yellow-400/50">
+              <span>🪙</span>
+              <span class="text-xs text-amber-200/80 font-bold">ALTIN:</span>
+              <span id="cosmetic-coins" class="font-western text-lg sm:text-xl font-bold text-yellow-300">0</span>
+            </div>
+            <button id="btn-close-cosmetics" type="button" class="western-btn px-3.5 py-2 rounded-2xl bg-stone-800 hover:bg-stone-700 border border-amber-400/35 text-amber-100 font-bold text-sm cursor-pointer">
+              ✕ Kapat
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Preview Banner + Category Tabs -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mt-4">
+          <!-- Active Loadout Summary Card -->
+          <div class="lg:col-span-4 rounded-2xl bg-black/40 border border-amber-400/30 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-amber-300/80 mb-2">Aktif Görünüm</div>
+              <div class="rounded-2xl bg-gradient-to-b from-amber-900/50 to-stone-950/80 border border-amber-400/20 p-4 text-center">
+                <div id="preview-hat-icon" class="text-4xl mb-1">🤠</div>
+                <div id="preview-summary-title" class="font-western text-lg font-bold text-amber-200">Klasik Kovboy Şapkası</div>
+                <p id="preview-summary-desc" class="text-xs text-amber-100/70 mt-1">Kestane Doru • Toz Bulutu</p>
+              </div>
+              <div class="mt-3 space-y-1.5 text-xs">
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white/5">
+                  <span class="text-amber-200/75">Şapka:</span>
+                  <span id="equipped-hat-label" class="font-bold text-amber-300">Klasik Kovboy Şapkası</span>
+                </div>
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white/5">
+                  <span class="text-amber-200/75">At Rengi:</span>
+                  <span id="equipped-coat-label" class="font-bold text-amber-300">Kestane Doru</span>
+                </div>
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white/5">
+                  <span class="text-amber-200/75">İz Efekti:</span>
+                  <span id="equipped-trail-label" class="font-bold text-amber-300">Toz Bulutu</span>
+                </div>
+              </div>
+            </div>
+            <div class="text-[11px] text-amber-100/65 bg-amber-500/10 border border-amber-400/20 rounded-xl p-2.5">
+              💡 Doğru çarpım engellerinden geçtikçe ve atladıkça altın kazanır, yeni kozmetikler açabilirsin!
+            </div>
+          </div>
+
+          <!-- Category Tabs & Item Grid -->
+          <div class="lg:col-span-8 flex flex-col gap-3">
+            <div class="flex flex-wrap gap-2" id="cosmetic-tabs">
+              <button data-cat="hat" type="button" class="cos-tab western-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-amber-950 border border-amber-200 cursor-pointer">
+                🎩 Şapka
+              </button>
+              <button data-cat="coat" type="button" class="cos-tab western-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border border-amber-400/30 cursor-pointer">
+                🐎 At Rengi / Kürkü
+              </button>
+              <button data-cat="trail" type="button" class="cos-tab western-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border border-amber-400/30 cursor-pointer">
+                ✨ İz / Efekt
+              </button>
+            </div>
+
+            <div id="cosmetic-items-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / SUMMARY MODAL -->
+    <div id="gameover-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md pointer-events-auto">
+      <div class="western-card w-full max-w-lg rounded-3xl p-5 sm:p-7 text-center flex flex-col gap-4">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">🌵 Koşu Tamamlandı</div>
+          <h2 id="gameover-title" class="font-western text-2xl sm:text-4xl font-black text-amber-200 mt-1">
+            Tozlar Kalktı!
+          </h2>
+          <p id="gameover-subtitle" class="text-xs sm:text-sm text-amber-100/75 mt-1">
+            Kanyon parkurundaki çarpım performansın:
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="rounded-2xl bg-black/40 border border-amber-400/25 p-3">
+            <div class="text-[11px] text-amber-200/70 font-bold">PUAN</div>
+            <div id="summary-score" class="font-western text-xl font-bold text-amber-300 mt-0.5">0</div>
+          </div>
+          <div class="rounded-2xl bg-black/40 border border-amber-400/25 p-3">
+            <div class="text-[11px] text-amber-200/70 font-bold">DOĞRU</div>
+            <div id="summary-correct" class="font-western text-xl font-bold text-emerald-400 mt-0.5">0</div>
+          </div>
+          <div class="rounded-2xl bg-black/40 border border-amber-400/25 p-3">
+            <div class="text-[11px] text-amber-200/70 font-bold">EN İYİ SERİ</div>
+            <div id="summary-combo" class="font-western text-xl font-bold text-sky-300 mt-0.5">x0</div>
+          </div>
+          <div class="rounded-2xl bg-black/40 border border-amber-400/25 p-3">
+            <div class="text-[11px] text-amber-200/70 font-bold">ALTIN</div>
+            <div id="summary-coins" class="font-western text-xl font-bold text-yellow-300 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div id="summary-standings" class="hidden rounded-2xl bg-black/35 border border-amber-400/20 p-3 text-left text-xs space-y-1.5">
+          <!-- Multiplayer standings -->
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+          <button id="btn-restart" type="button" class="western-btn flex-1 px-5 py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-600 border border-amber-100 text-amber-950 font-western text-base font-bold cursor-pointer">
+            TEKRAR KOŞ 🐎
+          </button>
+          <button id="btn-back-menu" type="button" class="western-btn px-5 py-3 rounded-2xl bg-stone-800 hover:bg-stone-700 border border-amber-400/35 text-amber-100 font-bold text-sm cursor-pointer">
+            Ana Menü
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM TOUCH / ON-SCREEN CONTROLS BAR (Mobile & Tablet friendly) -->
+    <footer id="touch-controls" class="w-full max-w-3xl mx-auto flex items-center justify-between gap-3 pointer-events-auto opacity-95 transition-opacity">
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <button id="btn-lane-left" type="button" class="western-btn hud-pill min-w-[68px] h-14 sm:min-w-[78px] sm:h-14 px-3 rounded-2xl flex items-center justify-center gap-1.5 text-sm sm:text-base font-black text-amber-200 border-amber-400/50 cursor-pointer touch-manipulation" aria-label="Sola Git">
+          <span class="text-lg sm:text-xl leading-none">◀</span>
+          <span>Sol</span>
+        </button>
+        <button id="btn-lane-right" type="button" class="western-btn hud-pill min-w-[68px] h-14 sm:min-w-[78px] sm:h-14 px-3 rounded-2xl flex items-center justify-center gap-1.5 text-sm sm:text-base font-black text-amber-200 border-amber-400/50 cursor-pointer touch-manipulation" aria-label="Sağa Git">
+          <span>Sağ</span>
+          <span class="text-lg sm:text-xl leading-none">▶</span>
+        </button>
+      </div>
+
+      <button id="btn-jump" type="button" class="western-btn min-w-[104px] sm:min-w-[120px] h-14 sm:h-14 px-5 rounded-2xl bg-gradient-to-b from-amber-400/95 to-orange-600/95 border-2 border-amber-100/90 text-amber-950 font-extrabold text-sm sm:text-base tracking-wide shadow-lg flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation" aria-label="Zıpla">
+        <span class="text-lg sm:text-xl leading-none">⬆</span>
+        <span>Zıpla</span>
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PROCEDURAL WEB AUDIO SOUND ENGINE (No external audio dependencies)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.gallopStep = 0;
+      }
+
+      unlock() {
+        if (!this.enabled) return;
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (err) {
+          // AudioContext blocked or unsupported
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled) {
+          this.unlock();
+        }
+        return this.enabled;
+      }
+
+      playGallop(speedRatio = 1) {
+        if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const pitchBase = (this.gallopStep % 2 === 0 ? 105 : 88) * Math.min(1.25, Math.max(0.85, speedRatio));
+          this.gallopStep++;
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(pitchBase, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.055);
+
+          gain.gain.setValueAtTime(0.032, now);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.06);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        } catch (err) {
+          // Ignore audio errors
+        }
+      }
+
+      playJump() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(430, now + 0.16);
+
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } catch (err) {
+          // Ignore
+        }
+      }
+
+      playLaneSwitch() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(340, now + 0.06);
+
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } catch (err) {
+          // Ignore
+        }
+      }
+
+      playCorrect(combo = 1) {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const semitoneBoost = Math.min(7, combo - 1);
+          const mult = Math.pow(2, semitoneBoost / 12);
+          const notes = [523.25 * mult, 659.25 * mult, 783.99 * mult];
+
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const t = now + idx * 0.065;
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+
+            gain.gain.setValueAtTime(0.12, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.23);
+          });
+        } catch (err) {
+          // Ignore
+        }
+      }
+
+      playWrong() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const notes = [195, 145];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const t = now + idx * 0.11;
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, t);
+            osc.frequency.linearRampToValueAtTime(freq * 0.78, t + 0.16);
+
+            gain.gain.setValueAtTime(0.11, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.19);
+          });
+        } catch (err) {
+          // Ignore
+        }
+      }
+    }
+
+    // =========================================================================
+    // 2. COSMETICS CATALOG & STORAGE MANAGER (Hat, Horse Coat, Trail Effect)
+    // =========================================================================
+    const COSMETICS_CATALOG = {
+      hat: [
+        {
+          id: 'classic_cowboy',
+          name: 'Klasik Kovboy Şapkası',
+          desc: 'Yıpranmış deri vahşi batı şapkası.',
+          cost: 0,
+          icon: '🤠',
+          hatColor: 0x4b2712,
+          style: 'classic'
+        },
+        {
+          id: 'sheriff_star',
+          name: 'Şerif Yıldızı Şapkası',
+          desc: 'Parlak gümüş/altın rozetli kanun şapkası.',
+          cost: 150,
+          icon: '⭐',
+          hatColor: 0x2b1d14,
+          style: 'sheriff'
+        },
+        {
+          id: 'golden_sheriff',
+          name: 'Altın Şerif Şapkası',
+          desc: 'Kanyon efsanelerine layık altın taçlı şapka.',
+          cost: 350,
+          icon: '👑',
+          hatColor: 0xd97706,
+          style: 'golden'
+        },
+        {
+          id: 'cactus_hat',
+          name: 'Kaktüs Şapkası',
+          desc: 'Çöl güneşine dayanıklı yeşil saguaro şapkası!',
+          cost: 250,
+          icon: '🌵',
+          hatColor: 0x2e8540,
+          style: 'cactus'
+        }
+      ],
+      coat: [
+        {
+          id: 'chestnut_bay',
+          name: 'Kestane Doru',
+          desc: 'Sıcak kestane kürk ve koyu yele.',
+          cost: 0,
+          icon: '🤎',
+          coatColor: 0x8b4513,
+          maneColor: 0x241108,
+          metalness: 0.05,
+          roughness: 0.82
+        },
+        {
+          id: 'midnight_colt',
+          name: 'Gece Siyahı Tay',
+          desc: 'Ay ışığı gibi parlayan koyu gece kürkü.',
+          cost: 180,
+          icon: '🖤',
+          coatColor: 0x1e242b,
+          maneColor: 0x090b0e,
+          metalness: 0.14,
+          roughness: 0.65
+        },
+        {
+          id: 'ghost_steed',
+          name: 'Beyaz Hayalet At',
+          desc: 'Sisli kanyonlarda süzülen gümüş-beyaz at.',
+          cost: 300,
+          icon: '🤍',
+          coatColor: 0xf1f5f9,
+          maneColor: 0x94a3b8,
+          metalness: 0.16,
+          roughness: 0.58
+        },
+        {
+          id: 'golden_desert',
+          name: 'Altın Çöl Atı',
+          desc: 'Güneş altında parlayan saf altın kürk.',
+          cost: 450,
+          icon: '✨',
+          coatColor: 0xeab308,
+          maneColor: 0x78350f,
+          metalness: 0.35,
+          roughness: 0.42
+        }
+      ],
+      trail: [
+        {
+          id: 'dust_cloud',
+          name: 'Toz Bulutu',
+          desc: 'Klasik kum ve toprak tozu izi.',
+          cost: 0,
+          icon: '💨',
+          color: 0xe8b07d,
+          secondaryColor: 0xd97736,
+          shape: 'dust'
+        },
+        {
+          id: 'gold_sparks',
+          name: 'Altın Kıvılcımlar',
+          desc: 'Nal darbeleriyle saçılan altın kıvılcımlar.',
+          cost: 180,
+          icon: '✨',
+          color: 0xfacc15,
+          secondaryColor: 0xf59e0b,
+          shape: 'spark'
+        },
+        {
+          id: 'cactus_breeze',
+          name: 'Kaktüs / Yeşil Rüzgar',
+          desc: 'Taze çöl rüzgarı ve zümrüt yaprak izi.',
+          cost: 240,
+          icon: '🌿',
+          color: 0x34d399,
+          secondaryColor: 0x16a34a,
+          shape: 'leaf'
+        },
+        {
+          id: 'star_dust',
+          name: 'Yıldız Tozu',
+          desc: 'Gece göğünden düşen parıltılı yıldız tozu.',
+          cost: 380,
+          icon: '🌟',
+          color: 0xfde047,
+          secondaryColor: 0x38bdf8,
+          shape: 'star'
+        }
+      ]
+    };
+
+    const STORAGE_KEY = 'vahsi_bati_carpim_kozmetik_v1';
+
+    function loadCosmeticSave() {
+      const fallback = {
+        coins: 120,
+        unlocked: {
+          hat: ['classic_cowboy'],
+          coat: ['chestnut_bay'],
+          trail: ['dust_cloud']
+        },
+        equipped: {
+          hat: 'classic_cowboy',
+          coat: 'chestnut_bay',
+          trail: 'dust_cloud'
+        }
+      };
+
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return {
+          coins: typeof parsed.coins === 'number' && !Number.isNaN(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : fallback.coins,
+          unlocked: {
+            hat: Array.from(new Set(['classic_cowboy', ...(parsed.unlocked?.hat || [])])),
+            coat: Array.from(new Set(['chestnut_bay', ...(parsed.unlocked?.coat || [])])),
+            trail: Array.from(new Set(['dust_cloud', ...(parsed.unlocked?.trail || [])]))
+          },
+          equipped: {
+            hat: parsed.equipped?.hat || 'classic_cowboy',
+            coat: parsed.equipped?.coat || 'chestnut_bay',
+            trail: parsed.equipped?.trail || 'dust_cloud'
+          }
+        };
+      } catch (err) {
+        return fallback;
+      }
+    }
+
+    function saveCosmeticState(stateObj) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stateObj));
+      } catch (err) {
+        // Ignore storage quota or privacy mode errors
+      }
+    }
+
+    function getCosmeticItem(category, id) {
+      const list = COSMETICS_CATALOG[category] || [];
+      return list.find((item) => item.id === id) || list[0];
+    }
+
+    // =========================================================================
+    // 3. LOW-POLY 3D MESH BUILDERS (Horse + Cowboy Rider, Hats, Obstacles, Scenery)
+    // =========================================================================
+    function buildHatMeshGroup(hatDef) {
+      const hatGroup = new THREE.Group();
+      const flatMat = (color, roughness = 0.7, metalness = 0.08) =>
+        new THREE.MeshStandardMaterial({ color, flatShading: true, roughness, metalness });
+
+      const mainMat = flatMat(
+        hatDef.hatColor,
+        hatDef.style === 'golden' ? 0.35 : 0.82,
+        hatDef.style === 'golden' ? 0.55 : 0.08
+      );
+
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.07, 7), mainMat);
+      brim.position.set(0, 0.16, 0);
+      brim.castShadow = true;
+      hatGroup.add(brim);
+
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.28, 6), mainMat);
+      crown.position.set(0, 0.3, 0);
+      crown.castShadow = true;
+      hatGroup.add(crown);
+
+      const bandMat = flatMat(
+        hatDef.style === 'golden' ? 0xfef08a : (hatDef.style === 'sheriff' ? 0xfacc15 : 0x7c2d12),
+        0.5,
+        0.25
+      );
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.3, 0.07, 6), bandMat);
+      band.position.set(0, 0.19, 0);
+      hatGroup.add(band);
+
+      if (hatDef.style === 'sheriff' || hatDef.style === 'golden') {
+        const starMat = flatMat(hatDef.style === 'golden' ? 0xfffbeb : 0xfde047, 0.25, 0.7);
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), starMat);
+        star.position.set(0, 0.24, -0.29);
+        hatGroup.add(star);
+      }
+
+      if (hatDef.style === 'cactus') {
+        const armMat = flatMat(0x2e8540, 0.85, 0.05);
+        const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.08), armMat);
+        leftArm.position.set(-0.24, 0.34, 0);
+        hatGroup.add(leftArm);
+
+        const leftTip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.08), armMat);
+        leftTip.position.set(-0.32, 0.4, 0);
+        hatGroup.add(leftTip);
+
+        const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.08), armMat);
+        rightArm.position.set(0.24, 0.38, 0);
+        hatGroup.add(rightArm);
+      }
+
+      return hatGroup;
+    }
+
+    function createLowPolyRiderMesh(options = {}) {
+      const {
+        coatColor = 0x7c3f1d,
+        maneColor = 0x2a140a,
+        coatMetalness = 0.05,
+        coatRoughness = 0.82,
+        shirtColor = 0xd9483b,
+        hatDef = COSMETICS_CATALOG.hat[0],
+        bandanaColor = 0xfbbf24,
+        scale = 1.0
+      } = options;
+
+      const root = new THREE.Group();
+      root.scale.setScalar(scale);
+
+      const flatMat = (color, roughness = 0.85, metalness = 0.05) =>
+        new THREE.MeshStandardMaterial({
+          color,
+          flatShading: true,
+          roughness,
+          metalness
+        });
+
+      const coatMat = flatMat(coatColor, coatRoughness, coatMetalness);
+      const maneMat = flatMat(maneColor, Math.min(0.95, coatRoughness + 0.1), coatMetalness);
+      const hoofMat = flatMat(0x1f1612, 0.7, 0.05);
+      const shirtMat = flatMat(shirtColor, 0.75, 0.05);
+      const denimMat = flatMat(0x2b4c7e, 0.85, 0.05);
+      const skinMat = flatMat(0xf1b88b, 0.7, 0.05);
+      const saddleMat = flatMat(0x4b2712, 0.85, 0.05);
+      const bandanaMat = flatMat(bandanaColor, 0.6, 0.05);
+
+      const bodyPivot = new THREE.Group();
+      bodyPivot.position.set(0, 1.25, 0);
+      root.add(bodyPivot);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.72, 1.65), coatMat);
+      torso.castShadow = true;
+      torso.receiveShadow = true;
+      bodyPivot.add(torso);
+
+      const chest = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), coatMat);
+      chest.position.set(0, 0.04, -0.78);
+      chest.scale.set(0.95, 1.05, 0.9);
+      chest.castShadow = true;
+      bodyPivot.add(chest);
+
+      const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.22, 0.78), bandanaMat);
+      blanket.position.set(0, 0.36, 0.02);
+      blanket.castShadow = true;
+      bodyPivot.add(blanket);
+
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.2, 0.54), saddleMat);
+      saddle.position.set(0, 0.48, 0.02);
+      saddle.castShadow = true;
+      bodyPivot.add(saddle);
+
+      const neckGroup = new THREE.Group();
+      neckGroup.position.set(0, 0.25, -0.72);
+      neckGroup.rotation.x = -0.52;
+      bodyPivot.add(neckGroup);
+
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.85, 0.52), coatMat);
+      neck.position.set(0, 0.36, -0.05);
+      neck.castShadow = true;
+      neckGroup.add(neck);
+
+      const mane = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.82, 0.22), maneMat);
+      mane.position.set(0, 0.4, 0.18);
+      mane.castShadow = true;
+      neckGroup.add(mane);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.76, -0.14);
+      headGroup.rotation.x = 0.85;
+      neckGroup.add(headGroup);
+
+      const skull = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.78), coatMat);
+      skull.position.set(0, 0, -0.26);
+      skull.castShadow = true;
+      headGroup.add(skull);
+
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.3, 0.42), maneMat);
+      snout.position.set(0, -0.05, -0.68);
+      snout.castShadow = true;
+      headGroup.add(snout);
+
+      [-0.14, 0.14].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 4), coatMat);
+        ear.position.set(ex, 0.28, -0.12);
+        ear.rotation.x = 0.2;
+        ear.castShadow = true;
+        headGroup.add(ear);
+      });
+
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0.18, 0.82);
+      tailPivot.rotation.x = 0.35;
+      bodyPivot.add(tailPivot);
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.95, 5), maneMat);
+      tail.position.set(0, -0.42, 0.12);
+      tail.rotation.x = 0.25;
+      tail.castShadow = true;
+      tailPivot.add(tail);
+
+      const makeLeg = (x, z, isFront) => {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(x, 0.95, z);
+
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.52, 0.26), coatMat);
+        upper.position.set(0, -0.24, 0);
+        upper.castShadow = true;
+        legPivot.add(upper);
+
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.46, 0.21), isFront ? maneMat : coatMat);
+        lower.position.set(0, -0.68, 0.02);
+        lower.castShadow = true;
+        legPivot.add(lower);
+
+        const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.25), hoofMat);
+        hoof.position.set(0, -0.92, 0.02);
+        hoof.castShadow = true;
+        legPivot.add(hoof);
+
+        root.add(legPivot);
+        return { legPivot, upper, lower };
+      };
+
+      const legs = {
+        fl: makeLeg(-0.27, -0.58, true),
+        fr: makeLeg(0.27, -0.58, true),
+        bl: makeLeg(-0.27, 0.58, false),
+        br: makeLeg(0.27, 0.58, false)
+      };
+
+      const riderGroup = new THREE.Group();
+      riderGroup.position.set(0, 0.58, 0.04);
+      bodyPivot.add(riderGroup);
+
+      [-0.25, 0.25].forEach((lx) => {
+        const rLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.22), denimMat);
+        rLeg.position.set(lx, -0.06, 0.02);
+        rLeg.rotation.x = -0.35;
+        rLeg.castShadow = true;
+        riderGroup.add(rLeg);
+      });
+
+      const rTorso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.32), shirtMat);
+      rTorso.position.set(0, 0.34, 0);
+      rTorso.rotation.x = 0.12;
+      rTorso.castShadow = true;
+      riderGroup.add(rTorso);
+
+      const bandana = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.12, 0.35), bandanaMat);
+      bandana.position.set(0, 0.62, 0);
+      riderGroup.add(bandana);
+
+      const armGroup = new THREE.Group();
+      armGroup.position.set(0, 0.52, 0);
+      riderGroup.add(armGroup);
+
+      [-0.31, 0.31].forEach((ax) => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.42, 0.16), shirtMat);
+        arm.position.set(ax, -0.1, -0.22);
+        arm.rotation.x = -0.85;
+        arm.castShadow = true;
+        armGroup.add(arm);
+      });
+
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 0.78, 0.02);
+      riderGroup.add(headPivot);
+
+      const rHead = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), skinMat);
+      rHead.castShadow = true;
+      headPivot.add(rHead);
+
+      const hatContainer = new THREE.Group();
+      hatContainer.add(buildHatMeshGroup(hatDef));
+      headPivot.add(hatContainer);
+
+      return {
+        root,
+        bodyPivot,
+        neckGroup,
+        headGroup,
+        tailPivot,
+        legs,
+        riderGroup,
+        headPivot,
+        hatContainer,
+        coatMat,
+        maneMat
+      };
+    }
+
+    function createNumberBadgeSprite(valueText) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 144;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Wooden / parchment sign plaque
+      ctx.fillStyle = '#fef3c7';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 10;
+      const padX = 16;
+      const padY = 16;
+      const w = canvas.width - padX * 2;
+      const h = canvas.height - padY * 2;
+      const r = 24;
+
+      ctx.beginPath();
+      ctx.moveTo(padX + r, padY);
+      ctx.lineTo(padX + w - r, padY);
+      ctx.quadraticCurveTo(padX + w, padY, padX + w, padY + r);
+      ctx.lineTo(padX + w, padY + h - r);
+      ctx.quadraticCurveTo(padX + w, padY + h, padX + w - r, padY + h);
+      ctx.lineTo(padX + r, padY + h);
+      ctx.quadraticCurveTo(padX, padY + h, padX, padY + h - r);
+      ctx.lineTo(padX, padY + r);
+      ctx.quadraticCurveTo(padX, padY, padX + r, padY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#451a03';
+      ctx.font = '900 66px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(valueText), canvas.width / 2, canvas.height / 2 + 3);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.needsUpdate = true;
+
+      const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(2.35, 1.32, 1);
+      return sprite;
+    }
+
+    function createLowPolyObstacle(kind, numberValue) {
+      const group = new THREE.Group();
+      const flatMat = (color, roughness = 0.85) =>
+        new THREE.MeshStandardMaterial({ color, flatShading: true, roughness, metalness: 0.05 });
+
+      const bodyGroup = new THREE.Group();
+      group.add(bodyGroup);
+
+      if (kind === 'crate') {
+        const woodMat = flatMat(0xb45309, 0.82);
+        const trimMat = flatMat(0x78350f, 0.9);
+        const box = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.45, 1.35), woodMat);
+        box.position.y = 0.725;
+        box.castShadow = true;
+        box.receiveShadow = true;
+        bodyGroup.add(box);
+
+        const brace1 = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.2, 1.42), trimMat);
+        brace1.position.y = 1.25;
+        bodyGroup.add(brace1);
+
+        const brace2 = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.2, 1.42), trimMat);
+        brace2.position.y = 0.25;
+        bodyGroup.add(brace2);
+      } else if (kind === 'haybale') {
+        const hayMat = flatMat(0xeab308, 0.92);
+        const strapMat = flatMat(0x92400e, 0.8);
+        const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 1.85, 8), hayMat);
+        bale.rotation.z = Math.PI / 2;
+        bale.position.y = 0.78;
+        bale.castShadow = true;
+        bale.receiveShadow = true;
+        bodyGroup.add(bale);
+
+        [-0.45, 0.45].forEach((sx) => {
+          const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.81, 0.81, 0.14, 8), strapMat);
+          strap.rotation.z = Math.PI / 2;
+          strap.position.set(sx, 0.78, 0);
+          bodyGroup.add(strap);
+        });
+      } else if (kind === 'cactus') {
+        const cacMat = flatMat(0x2e8540, 0.85);
+        const potMat = flatMat(0x9a3412, 0.85);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 1.2), potMat);
+        base.position.y = 0.275;
+        base.castShadow = true;
+        bodyGroup.add(base);
+
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.35, 6), cacMat);
+        stem.position.y = 1.15;
+        stem.castShadow = true;
+        bodyGroup.add(stem);
+
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.24), cacMat);
+        armL.position.set(-0.42, 1.2, 0);
+        bodyGroup.add(armL);
+
+        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.24), cacMat);
+        armR.position.set(0.42, 1.32, 0);
+        bodyGroup.add(armR);
+      } else {
+        // Wooden ranch barrier fence
+        const postMat = flatMat(0x6b3818, 0.88);
+        const railMat = flatMat(0x9a5528, 0.85);
+        [-0.78, 0.78].forEach((px) => {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.55, 0.24), postMat);
+          post.position.set(px, 0.775, 0);
+          post.castShadow = true;
+          bodyGroup.add(post);
+        });
+        [0.52, 1.12].forEach((ry) => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.22, 0.14), railMat);
+          rail.position.set(0, ry, 0);
+          rail.castShadow = true;
+          bodyGroup.add(rail);
+        });
+      }
+
+      const badge = createNumberBadgeSprite(numberValue);
+      badge.position.set(0, 2.38, 0);
+      group.add(badge);
+
+      return { group, bodyGroup, badge };
+    }
+
+    function createLowPolyCactusProp() {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color: 0x2f855a, flatShading: true, roughness: 0.86 });
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 3.2, 6), mat);
+      trunk.position.y = 1.6;
+      trunk.castShadow = true;
+      group.add(trunk);
+
+      const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.26), mat);
+      leftArm.position.set(-0.5, 1.85, 0);
+      leftArm.castShadow = true;
+      group.add(leftArm);
+
+      const leftUp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.75, 0.26), mat);
+      leftUp.position.set(-0.75, 2.15, 0);
+      leftUp.castShadow = true;
+      group.add(leftUp);
+
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.24, 0.26), mat);
+      rightArm.position.set(0.5, 1.45, 0);
+      rightArm.castShadow = true;
+      group.add(rightArm);
+
+      const rightUp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.65, 0.26), mat);
+      rightUp.position.set(0.75, 1.72, 0);
+      rightUp.castShadow = true;
+      group.add(rightUp);
+
+      return group;
+    }
+
+    function createLowPolyMesaProp(scale = 1) {
+      const group = new THREE.Group();
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0xc85a32, flatShading: true, roughness: 0.92 });
+      const capMat = new THREE.MeshStandardMaterial({ color: 0xa63a1e, flatShading: true, roughness: 0.95 });
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(5.5 * scale, 9.2 * scale, 7.5 * scale, 7), rockMat);
+      base.position.y = 3.75 * scale;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      group.add(base);
+
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(4.2 * scale, 5.6 * scale, 2.2 * scale, 7), capMat);
+      top.position.y = 8.4 * scale;
+      top.castShadow = true;
+      group.add(top);
+
+      return group;
+    }
+
+    // =========================================================================
+    // 4. MAIN GAME ENGINE & STATE CONTROLLER
+    // =========================================================================
+    class WildWestMultiplicationGame {
+      constructor() {
+        this.sound = new SoundEngine();
+        this.cosmeticState = loadCosmeticSave();
+        this.activeCosmeticTab = 'hat';
+
+        // Configuration & Mode State
+        this.mode = 'single'; // 'single' | 'multi'
+        this.multiSubmode = 'bots'; // 'bots' | 'local2p'
+        this.tableRange = '2-9'; // '2-5' | '2-9' | '6-10'
+        this.phase = 'menu'; // 'menu' | 'playing' | 'gameover'
+
+        // Lane geometry (0: left, 1: center, 2: right)
+        this.lanePositions = [-3.1, 0, 3.1];
+
+        // Racers
+        this.racers = [];
+        this.player1 = null;
+        this.player2 = null;
+        this.bot2 = null;
+
+        // Multiplication wave state (single source of truth per spawned row)
+        this.currentQuestion = { a: 7, b: 8, answer: 56 };
+        this.waveRows = [];
+        this.spawnCounter = 0;
+        this.trailSpawnAccum = 0;
+
+        // Score, lives, speed, combo
+        this.score = 0;
+        this.lives = 3;
+        this.maxLives = 3;
+        this.combo = 0;
+        this.bestCombo = 0;
+        this.correctCount = 0;
+        this.baseSpeed = 13.5;
+        this.currentSpeed = 13.5;
+        this.elapsedTime = 0;
+        this.animClock = 0;
+
+        // Particles & scenery
+        this.particles = [];
+        this.sceneryProps = [];
+        this.groundStripes = [];
+
+        // Touch swipe tracking
+        this.touchStartX = null;
+        this.touchStartY = null;
+
+        this.initThree();
+        this.buildEnvironment();
+        this.initRacers();
+        this.applyCosmeticsToPlayer1();
+        this.bindUI();
+        this.bindInputs();
+        this.refreshCosmeticUI();
+        this.updateHUD();
+        this.handleResize();
+
+        this.lastFrameTime = performance.now();
+        this.loop(this.lastFrameTime);
+      }
+
+      initThree() {
+        const canvas = document.getElementById('game-canvas');
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.08;
+
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0xf4a261);
+        this.scene.fog = new THREE.FogExp2(0xf3a668, 0.0115);
+
+        this.camera = new THREE.PerspectiveCamera(56, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 220);
+        this.camera.position.set(0, 6.2, 11.4);
+        this.camera.lookAt(0, 1.8, -14);
+
+        // Warm Wild West Sun & Sky Lights
+        const hemiLight = new THREE.HemisphereLight(0xffe8c2, 0x8c4a27, 0.95);
+        hemiLight.position.set(0, 40, 0);
+        this.scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff1d0, 1.25);
+        dirLight.position.set(16, 28, 14);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 110;
+        const d = 26;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        this.scene.add(dirLight);
+      }
+
+      buildEnvironment() {
+        // Wide desert ground plane
+        const desertMat = new THREE.MeshStandardMaterial({
+          color: 0xe08e45,
+          flatShading: true,
+          roughness: 0.92,
+          metalness: 0.02
+        });
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 260, 24, 24), desertMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.set(0, -0.04, -55);
+        ground.receiveShadow = true;
+        this.scene.add(ground);
+
+        // Dirt trail path under the 3 lanes
+        const trailMat = new THREE.MeshStandardMaterial({
+          color: 0xc97332,
+          flatShading: true,
+          roughness: 0.95
+        });
+        const trailMesh = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 240), trailMat);
+        trailMesh.rotation.x = -Math.PI / 2;
+        trailMesh.position.set(0, 0.0, -55);
+        trailMesh.receiveShadow = true;
+        this.scene.add(trailMesh);
+
+        // Lane divider dashes
+        const dashMat = new THREE.MeshStandardMaterial({
+          color: 0xfde68a,
+          flatShading: true,
+          roughness: 0.8
+        });
+        const dividerXs = [-1.55, 1.55];
+        for (let z = -120; z <= 18; z += 7) {
+          dividerXs.forEach((dx) => {
+            const dash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 2.8), dashMat);
+            dash.position.set(dx, 0.02, z);
+            dash.receiveShadow = true;
+            this.scene.add(dash);
+            this.groundStripes.push(dash);
+          });
+        }
+
+        // Flanking canyon mesas & cacti
+        const mesaConfigs = [
+          { x: -22, z: -20, s: 1.15 },
+          { x: 24, z: -38, s: 1.3 },
+          { x: -26, z: -64, s: 1.45 },
+          { x: 22, z: -86, s: 1.1 },
+          { x: -24, z: -108, s: 1.25 },
+          { x: 26, z: -125, s: 1.4 }
+        ];
+        mesaConfigs.forEach((cfg) => {
+          const mesa = createLowPolyMesaProp(cfg.s);
+          mesa.position.set(cfg.x, 0, cfg.z);
+          this.scene.add(mesa);
+          this.sceneryProps.push({ mesh: mesa, side: cfg.x < 0 ? -1 : 1, isMesa: true });
+        });
+
+        for (let i = 0; i < 18; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const cactus = createLowPolyCactusProp();
+          const cx = side * (7.2 + Math.random() * 11);
+          const cz = -115 + i * 7.2;
+          const sc = 0.75 + Math.random() * 0.55;
+          cactus.scale.setScalar(sc);
+          cactus.position.set(cx, 0, cz);
+          this.scene.add(cactus);
+          this.sceneryProps.push({ mesh: cactus, side, isMesa: false });
+        }
+      }
+
+      initRacers() {
+        this.racers.forEach((r) => this.scene.remove(r.rig.root));
+        this.racers = [];
+
+        const p1Coat = getCosmeticItem('coat', this.cosmeticState.equipped.coat);
+        const p1Hat = getCosmeticItem('hat', this.cosmeticState.equipped.hat);
+
+        const p1Rig = createLowPolyRiderMesh({
+          coatColor: p1Coat.coatColor,
+          maneColor: p1Coat.maneColor,
+          coatMetalness: p1Coat.metalness,
+          coatRoughness: p1Coat.roughness,
+          shirtColor: 0xdc2626,
+          hatDef: p1Hat,
+          bandanaColor: 0xfacc15,
+          scale: 1.0
+        });
+        p1Rig.root.position.set(this.lanePositions[1], 0, 3.2);
+        this.scene.add(p1Rig.root);
+
+        this.player1 = {
+          id: 'p1',
+          name: 'Sen (1. At)',
+          isHuman: true,
+          isBot: false,
+          active: true,
+          lane: 1,
+          x: this.lanePositions[1],
+          y: 0,
+          vy: 0,
+          zOffset: 3.2,
+          isJumping: false,
+          stumbleTimer: 0,
+          gallopPhase: 0,
+          score: 0,
+          correct: 0,
+          rig: p1Rig,
+          colorClass: 'text-amber-300'
+        };
+        this.racers.push(this.player1);
+
+        const p2Rig = createLowPolyRiderMesh({
+          coatColor: 0x5c3a21,
+          maneColor: 0x1c1917,
+          shirtColor: 0x0284c7,
+          hatDef: COSMETICS_CATALOG.hat[0],
+          bandanaColor: 0x38bdf8,
+          scale: 0.96
+        });
+        p2Rig.root.position.set(this.lanePositions[0], 0, 1.5);
+        this.scene.add(p2Rig.root);
+
+        this.player2 = {
+          id: 'p2',
+          name: '2. Oyuncu (Mavi At)',
+          isHuman: true,
+          isBot: false,
+          active: false,
+          lane: 0,
+          x: this.lanePositions[0],
+          y: 0,
+          vy: 0,
+          zOffset: 1.5,
+          isJumping: false,
+          stumbleTimer: 0,
+          gallopPhase: 1.4,
+          score: 0,
+          correct: 0,
+          rig: p2Rig,
+          colorClass: 'text-sky-300',
+          aiTimer: 0
+        };
+        this.racers.push(this.player2);
+
+        const bot2Rig = createLowPolyRiderMesh({
+          coatColor: 0x4a2c18,
+          maneColor: 0x0f0a08,
+          shirtColor: 0x16a34a,
+          hatDef: COSMETICS_CATALOG.hat[1],
+          bandanaColor: 0xfbbf24,
+          scale: 0.96
+        });
+        bot2Rig.root.position.set(this.lanePositions[2], 0, 0.4);
+        this.scene.add(bot2Rig.root);
+
+        this.bot2 = {
+          id: 'bot2',
+          name: 'Kanyon Şerifi (Bot)',
+          isHuman: false,
+          isBot: true,
+          active: false,
+          lane: 2,
+          x: this.lanePositions[2],
+          y: 0,
+          vy: 0,
+          zOffset: 0.4,
+          isJumping: false,
+          stumbleTimer: 0,
+          gallopPhase: 2.7,
+          score: 0,
+          correct: 0,
+          rig: bot2Rig,
+          colorClass: 'text-emerald-300',
+          aiTimer: 0
+        };
+        this.racers.push(this.bot2);
+
+        this.syncRacerVisibility();
+      }
+
+      applyCosmeticsToPlayer1() {
+        if (!this.player1 || !this.player1.rig) return;
+        const hatDef = getCosmeticItem('hat', this.cosmeticState.equipped.hat);
+        const coatDef = getCosmeticItem('coat', this.cosmeticState.equipped.coat);
+
+        const hatContainer = this.player1.rig.hatContainer;
+        while (hatContainer.children.length > 0) {
+          hatContainer.remove(hatContainer.children[0]);
+        }
+        hatContainer.add(buildHatMeshGroup(hatDef));
+
+        this.player1.rig.coatMat.color.setHex(coatDef.coatColor);
+        this.player1.rig.coatMat.metalness = coatDef.metalness;
+        this.player1.rig.coatMat.roughness = coatDef.roughness;
+        this.player1.rig.coatMat.needsUpdate = true;
+
+        this.player1.rig.maneMat.color.setHex(coatDef.maneColor);
+        this.player1.rig.maneMat.metalness = coatDef.metalness;
+        this.player1.rig.maneMat.roughness = Math.min(0.95, coatDef.roughness + 0.1);
+        this.player1.rig.maneMat.needsUpdate = true;
+      }
+
+      syncRacerVisibility() {
+        const isMulti = this.mode === 'multi';
+        const is2P = isMulti && this.multiSubmode === 'local2p';
+        const isBots = isMulti && this.multiSubmode === 'bots';
+
+        this.player1.active = true;
+        this.player1.rig.root.visible = true;
+
+        this.player2.active = is2P;
+        this.player2.rig.root.visible = is2P;
+
+        this.bot2.active = isBots;
+        this.bot2.rig.root.visible = isBots;
+
+        const board = document.getElementById('multi-scoreboard');
+        if (board) {
+          board.classList.toggle('hidden', !(isMulti && this.phase === 'playing'));
+          board.classList.toggle('flex', isMulti && this.phase === 'playing');
+        }
+        this.updateMultiScoreboard();
+      }
+
+      // =========================================================================
+      // 5. STRICTLY VERIFIED MULTIPLICATION QUESTION & OBSTACLE WAVE GENERATOR
+      // =========================================================================
+      createVerifiedQuestionAndChoices() {
+        let minN = 2;
+        let maxN = 9;
+        if (this.tableRange === '2-5') {
+          minN = 2;
+          maxN = 5;
+        } else if (this.tableRange === '2-9') {
+          minN = 2;
+          maxN = 9;
+        } else if (this.tableRange === '6-10') {
+          minN = 6;
+          maxN = 10;
+        }
+
+        const a = Math.floor(Math.random() * (maxN - minN + 1)) + minN;
+        const b = Math.floor(Math.random() * (maxN - minN + 1)) + minN;
+        const answer = a * b;
+        const question = { a, b, answer };
+
+        const rawCandidates = [
+          a * (b + 1),
+          a * Math.max(1, b - 1),
+          (a + 1) * b,
+          Math.max(1, a - 1) * b,
+          a + b,
+          answer + 2,
+          answer - 2,
+          answer + 3,
+          answer - 3,
+          answer + 4,
+          answer - 4,
+          answer + 5,
+          answer - 5,
+          answer + 6,
+          answer - 6
+        ];
+
+        for (let i = rawCandidates.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [rawCandidates[i], rawCandidates[j]] = [rawCandidates[j], rawCandidates[i]];
+        }
+
+        const usedValues = new Set([answer]);
+        const wrongValues = [];
+
+        for (const cand of rawCandidates) {
+          const intVal = Math.round(cand);
+          if (intVal > 0 && intVal !== answer && !usedValues.has(intVal)) {
+            usedValues.add(intVal);
+            wrongValues.push(intVal);
+            if (wrongValues.length >= 2) break;
+          }
+        }
+
+        let fallbackStep = 7;
+        while (wrongValues.length < 2) {
+          const candidateA = answer + fallbackStep;
+          const candidateB = answer - fallbackStep;
+          if (candidateA > 0 && candidateA !== answer && !usedValues.has(candidateA)) {
+            usedValues.add(candidateA);
+            wrongValues.push(candidateA);
+          } else if (candidateB > 0 && candidateB !== answer && !usedValues.has(candidateB)) {
+            usedValues.add(candidateB);
+            wrongValues.push(candidateB);
+          }
+          fallbackStep++;
+        }
+
+        const laneChoices = [
+          { value: answer, isCorrect: true },
+          { value: wrongValues[0], isCorrect: false },
+          { value: wrongValues[1], isCorrect: false }
+        ];
+
+        for (let i = laneChoices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [laneChoices[i], laneChoices[j]] = [laneChoices[j], laneChoices[i]];
+        }
+
+        const exactProduct = question.a * question.b;
+        const correctMatches = laneChoices.filter((c) => c.value === exactProduct && c.isCorrect === true);
+        const wrongMatches = laneChoices.filter((c) => c.value !== exactProduct && c.isCorrect === false);
+        const uniqueLaneValues = new Set(laneChoices.map((c) => c.value));
+
+        if (
+          question.answer !== exactProduct ||
+          correctMatches.length !== 1 ||
+          wrongMatches.length !== 2 ||
+          uniqueLaneValues.size !== 3
+        ) {
+          const safeWrong1 = exactProduct + 2;
+          const safeWrong2 = exactProduct > 4 ? exactProduct - 2 : exactProduct + 4;
+          return {
+            question: { a, b, answer: exactProduct },
+            choices: [
+              { value: exactProduct, isCorrect: true },
+              { value: safeWrong1, isCorrect: false },
+              { value: safeWrong2, isCorrect: false }
+            ]
+          };
+        }
+
+        return { question, choices: laneChoices };
+      }
+
+      syncQuestionBanner() {
+        const qEl = document.getElementById('hud-question');
+        if (!qEl) return;
+        const activeWave =
+          this.waveRows.find((w) => w.rowGroup.position.z < this.player1.zOffset + 2.2 && !w.answeredByPlayer) ||
+          this.waveRows.find((w) => w.rowGroup.position.z < this.player1.zOffset + 2.2) ||
+          this.waveRows[0];
+        const q = activeWave ? activeWave.question : this.currentQuestion;
+        this.currentQuestion = q;
+        qEl.textContent = `${q.a} × ${q.b} = ?`;
+      }
+
+      spawnObstacleWave(zPos = -78) {
+        const { question, choices } = this.createVerifiedQuestionAndChoices();
+        const obstacleKinds = ['crate', 'haybale', 'cactus', 'fence'];
+        const rowGroup = new THREE.Group();
+        rowGroup.position.set(0, 0, zPos);
+        this.scene.add(rowGroup);
+
+        const entries = choices.map((choice, laneIdx) => {
+          const kind = obstacleKinds[(this.spawnCounter + laneIdx) % obstacleKinds.length];
+          const { group, badge } = createLowPolyObstacle(kind, choice.value);
+          group.position.set(this.lanePositions[laneIdx], 0, 0);
+          rowGroup.add(group);
+
+          return {
+            lane: laneIdx,
+            value: choice.value,
+            isCorrect: choice.value === question.answer,
+            mesh: group,
+            badge,
+            resolved: false
+          };
+        });
+
+        this.spawnCounter++;
+        this.waveRows.push({
+          rowGroup,
+          question,
+          entries,
+          answeredByPlayer: false
+        });
+
+        this.waveRows.sort((a, b) => b.rowGroup.position.z - a.rowGroup.position.z);
+        this.syncQuestionBanner();
+      }
+
+      clearObstacles() {
+        this.waveRows.forEach((w) => this.scene.remove(w.rowGroup));
+        this.waveRows = [];
+      }
+
+      // =========================================================================
+      // 6. GAME LIFECYCLE & RACER CONTROLS
+      // =========================================================================
+      startGame() {
+        this.sound.unlock();
+        this.clearObstacles();
+        this.clearParticles();
+
+        this.phase = 'playing';
+        this.score = 0;
+        this.lives = this.maxLives;
+        this.combo = 0;
+        this.bestCombo = 0;
+        this.correctCount = 0;
+        this.currentSpeed = this.baseSpeed;
+        this.elapsedTime = 0;
+        this.spawnCounter = 0;
+        this.trailSpawnAccum = 0;
+
+        this.initRacers();
+        this.applyCosmeticsToPlayer1();
+        this.player1.lane = 1;
+        this.player1.x = this.lanePositions[1];
+        this.player1.y = 0;
+        this.player1.vy = 0;
+        this.player1.isJumping = false;
+        this.player1.stumbleTimer = 0;
+        this.player1.score = 0;
+        this.player1.correct = 0;
+
+        if (this.player2) {
+          this.player2.lane = 0;
+          this.player2.x = this.lanePositions[0];
+          this.player2.y = 0;
+          this.player2.vy = 0;
+          this.player2.isJumping = false;
+          this.player2.stumbleTimer = 0;
+          this.player2.score = 0;
+          this.player2.correct = 0;
+        }
+
+        if (this.bot2) {
+          this.bot2.lane = 2;
+          this.bot2.x = this.lanePositions[2];
+          this.bot2.y = 0;
+          this.bot2.vy = 0;
+          this.bot2.isJumping = false;
+          this.bot2.stumbleTimer = 0;
+          this.bot2.score = 0;
+          this.bot2.correct = 0;
+        }
+
+        this.spawnObstacleWave(-56);
+        this.spawnObstacleWave(-98);
+        this.syncQuestionBanner();
+
+        document.getElementById('menu-overlay').classList.add('hidden');
+        document.getElementById('gameover-modal').classList.add('hidden');
+        this.syncRacerVisibility();
+        this.updateHUD();
+        this.spawnScreenPopup('Yola Çık! Doğru Çarpımı Seç!', '#fde047', 0.5, 0.34);
+      }
+
+      returnToMenu() {
+        this.phase = 'menu';
+        this.clearObstacles();
+        this.spawnObstacleWave(-48);
+        this.spawnObstacleWave(-90);
+        this.syncQuestionBanner();
+
+        document.getElementById('gameover-modal').classList.add('hidden');
+        document.getElementById('menu-overlay').classList.remove('hidden');
+        this.syncRacerVisibility();
+        this.refreshCosmeticUI();
+        this.updateHUD();
+      }
+
+      triggerGameOver() {
+        if (this.phase === 'gameover') return;
+        this.phase = 'gameover';
+
+        document.getElementById('summary-score').textContent = String(this.score);
+        document.getElementById('summary-correct').textContent = String(this.correctCount);
+        document.getElementById('summary-combo').textContent = `x${this.bestCombo}`;
+        document.getElementById('summary-coins').textContent = String(this.cosmeticState.coins);
+
+        const standingsBox = document.getElementById('summary-standings');
+        if (this.mode === 'multi') {
+          const activeRacers = this.racers
+            .filter((r) => r.active)
+            .sort((a, b) => b.score - a.score);
+          standingsBox.innerHTML =
+            '<div class="font-extrabold text-amber-300 uppercase tracking-wider text-[11px]">🏆 Yarış Sıralaması</div>' +
+            activeRacers
+              .map(
+                (r, idx) =>
+                  `<div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white/5">
+                    <span class="font-bold ${r.colorClass}">${idx + 1}. ${r.name}</span>
+                    <span class="font-western font-bold text-amber-200">${r.score} Puan (${r.correct} Doğru)</span>
+                  </div>`
+              )
+              .join('');
+          standingsBox.classList.remove('hidden');
+          const leader = activeRacers[0];
+          document.getElementById('gameover-title').textContent =
+            leader && leader.id === 'p1' ? 'Şampiyon Sensin! 🏆' : 'Yarış Sona Erdi!';
+        } else {
+          standingsBox.classList.add('hidden');
+          document.getElementById('gameover-title').textContent = 'Tozlar Kalktı!';
+        }
+
+        document.getElementById('gameover-modal').classList.remove('hidden');
+        this.syncRacerVisibility();
+      }
+
+      switchLane(racer, delta) {
+        if (!racer || !racer.active || this.phase !== 'playing') return;
+        const nextLane = Math.max(0, Math.min(2, racer.lane + delta));
+        if (nextLane !== racer.lane) {
+          racer.lane = nextLane;
+          if (racer.id === 'p1') {
+            this.sound.playLaneSwitch();
+          }
+        }
+      }
+
+      jumpRacer(racer) {
+        if (!racer || !racer.active || this.phase !== 'playing') return;
+        if (!racer.isJumping && racer.y <= 0.01) {
+          racer.isJumping = true;
+          racer.vy = 13.8;
+          if (racer.id === 'p1') {
+            this.sound.playJump();
+            const trailDef = getCosmeticItem('trail', this.cosmeticState.equipped.trail);
+            this.spawnDustBurst(racer.x, 0.25, racer.zOffset + 0.5, 9, trailDef.color);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 7. SIMULATION, JUMP/SNAG COLLISIONS & LOW-POLY ANIMATIONS
+      // =========================================================================
+      update(dt) {
+        this.animClock += dt;
+
+        // Ambient idle gallop on menu
+        if (this.phase !== 'playing') {
+          this.racers.forEach((r) => {
+            if (!r.active) return;
+            r.gallopPhase += dt * 11.5;
+            this.animateRacer(r, dt);
+          });
+          this.updateParticles(dt);
+          return;
+        }
+
+        this.elapsedTime += dt;
+
+        // Update Bot AI in 'bots' multiplayer submode
+        if (this.mode === 'multi' && this.multiSubmode === 'bots') {
+          this.updateBotAI(this.bot2, dt, 0.78);
+        }
+
+        // Update racers (lane interpolation, jump arc, stumble recovery, animation)
+        this.racers.forEach((r) => {
+          if (!r.active) return;
+
+          const targetX = this.lanePositions[r.lane];
+          r.x += (targetX - r.x) * Math.min(1, dt * 15);
+
+          if (r.stumbleTimer > 0) {
+            r.stumbleTimer = Math.max(0, r.stumbleTimer - dt);
+          }
+
+          if (r.isJumping || r.y > 0) {
+            r.y += r.vy * dt;
+            r.vy -= 36.0 * dt;
+            if (r.y <= 0) {
+              r.y = 0;
+              r.vy = 0;
+              r.isJumping = false;
+              if (r.id === 'p1') {
+                const trailDef = getCosmeticItem('trail', this.cosmeticState.equipped.trail);
+                this.spawnDustBurst(r.x, 0.2, r.zOffset + 0.4, 7, trailDef.color);
+              }
+            }
+          }
+
+          const gallopSpeed = this.currentSpeed * 0.95 * (r.isJumping ? 0.55 : 1.0);
+          r.gallopPhase += dt * gallopSpeed;
+          if (!r.isJumping && r.id === 'p1') {
+            this.sound.playGallop(this.currentSpeed / this.baseSpeed);
+            const trailDef = getCosmeticItem('trail', this.cosmeticState.equipped.trail);
+            this.trailSpawnAccum += dt * (this.currentSpeed * 1.35);
+            if (this.trailSpawnAccum >= 0.35) {
+              this.trailSpawnAccum = 0;
+              this.spawnTrailParticle(r.x, r.y + 0.14, r.zOffset + 0.95, trailDef);
+            }
+          }
+
+          this.animateRacer(r, dt);
+        });
+
+        // Scroll ground stripes & scenery
+        const zDelta = this.currentSpeed * dt;
+        this.groundStripes.forEach((dash) => {
+          dash.position.z += zDelta;
+          if (dash.position.z > 20) {
+            dash.position.z -= 140;
+          }
+        });
+
+        this.sceneryProps.forEach((prop) => {
+          prop.mesh.position.z += zDelta;
+          if (prop.mesh.position.z > 22) {
+            prop.mesh.position.z -= 152;
+          }
+        });
+
+        // Move obstacle waves & check player/racer interactions
+        let needSpawn = false;
+        for (let i = this.waveRows.length - 1; i >= 0; i--) {
+          const wave = this.waveRows[i];
+          wave.rowGroup.position.z += zDelta;
+          const rowZ = wave.rowGroup.position.z;
+
+          // Subtle floating motion on number badges
+          wave.entries.forEach((entry, idx) => {
+            entry.badge.position.y = 2.38 + Math.sin(this.animClock * 4.2 + idx) * 0.08;
+          });
+
+          // Check interaction when wave reaches racer Z zone
+          const p1Z = this.player1.zOffset;
+          if (!wave.answeredByPlayer && rowZ >= p1Z - 1.15 && rowZ <= p1Z + 1.15) {
+            const p1Entry = wave.entries[this.player1.lane];
+            if (p1Entry && !p1Entry.resolved) {
+              p1Entry.resolved = true;
+              wave.answeredByPlayer = true;
+
+              const jumpedOver = this.player1.isJumping || this.player1.y > 0.35;
+              if (p1Entry.isCorrect) {
+                this.handleCorrectAnswer(p1Entry.value, jumpedOver);
+                this.animateBurstHide(p1Entry.mesh);
+              } else {
+                // Jumping over a wrong answer ALWAYS snags/stumbles regardless of jump height
+                this.handleWrongAnswer(p1Entry.value, jumpedOver);
+              }
+            }
+          }
+
+          // Check multiplayer rivals (Player 2 / Bot 2)
+          if (this.mode === 'multi') {
+            [this.player2, this.bot2].forEach((racer) => {
+              if (!racer || !racer.active) return;
+              if (rowZ >= racer.zOffset - 1.1 && rowZ <= racer.zOffset + 1.1) {
+                const entry = wave.entries[racer.lane];
+                if (entry && !entry.resolvedByRacer) {
+                  entry.resolvedByRacer = true;
+                  const jumpedOver = racer.isJumping || racer.y > 0.35;
+                  if (entry.isCorrect) {
+                    const pts = jumpedOver ? 130 : 90;
+                    racer.score += pts;
+                    racer.correct += 1;
+                    this.updateMultiScoreboard();
+                  } else {
+                    racer.stumbleTimer = 0.65;
+                    racer.isJumping = false;
+                    racer.y = 0;
+                    racer.vy = 0;
+                    racer.score = Math.max(0, racer.score - 35);
+                    this.updateMultiScoreboard();
+                  }
+                }
+              }
+            });
+          }
+
+          if (rowZ > 16) {
+            this.scene.remove(wave.rowGroup);
+            this.waveRows.splice(i, 1);
+            needSpawn = true;
+          }
+        }
+
+        this.syncQuestionBanner();
+
+        while (this.waveRows.length < 2 || needSpawn) {
+          const farthestZ = this.waveRows.reduce(
+            (minZ, w) => Math.min(minZ, w.rowGroup.position.z),
+            -56
+          );
+          const nextZ = Math.min(-56, farthestZ - 42);
+          this.spawnObstacleWave(nextZ);
+          needSpawn = false;
+        }
+
+        // Smooth camera follow with subtle shake on stumble
+        let shakeX = 0;
+        let shakeY = 0;
+        if (this.player1.stumbleTimer > 0) {
+          shakeX = Math.sin(this.animClock * 46) * 0.24 * (this.player1.stumbleTimer / 0.75);
+          shakeY = Math.cos(this.animClock * 38) * 0.16 * (this.player1.stumbleTimer / 0.75);
+        }
+        const desiredCamX = this.player1.x * 0.42 + shakeX;
+        const desiredCamY = 6.2 + this.player1.y * 0.28 + shakeY;
+        this.camera.position.x += (desiredCamX - this.camera.position.x) * Math.min(1, dt * 8);
+        this.camera.position.y += (desiredCamY - this.camera.position.y) * Math.min(1, dt * 8);
+        this.camera.lookAt(this.player1.x * 0.35, 1.85, -14);
+
+        this.updateParticles(dt);
+      }
+
+      updateBotAI(bot, dt, accuracy = 0.78) {
+        if (!bot || !bot.active) return;
+        bot.aiTimer -= dt;
+        const upcoming = this.waveRows.find((w) => w.rowGroup.position.z < bot.zOffset && w.rowGroup.position.z > -32);
+        if (upcoming && bot.aiTimer <= 0) {
+          bot.aiTimer = 0.32;
+          const correctEntry = upcoming.entries.find((e) => e.isCorrect);
+          const wrongEntries = upcoming.entries.filter((e) => !e.isCorrect);
+          const pickCorrect = Math.random() < accuracy && correctEntry;
+          const targetEntry = pickCorrect ? correctEntry : wrongEntries[Math.floor(Math.random() * wrongEntries.length)];
+          if (targetEntry && bot.lane !== targetEntry.lane) {
+            bot.lane += targetEntry.lane > bot.lane ? 1 : -1;
+          }
+          if (upcoming.rowGroup.position.z > bot.zOffset - 9.5 && !bot.isJumping && bot.y <= 0.01) {
+            if (Math.random() < 0.45) {
+              this.jumpRacer(bot);
+            }
+          }
+        }
+      }
+
+      animateRacer(racer, dt) {
+        const rig = racer.rig;
+        const p = racer.gallopPhase;
+        const root = rig.root;
+
+        root.position.x = racer.x;
+        root.position.y = racer.y;
+        root.position.z = racer.zOffset;
+
+        // Lane lean & jump pitch
+        const targetX = this.lanePositions[racer.lane];
+        const leanZ = THREE.MathUtils.clamp((racer.x - targetX) * -0.14, -0.25, 0.25);
+        let pitchX = racer.isJumping ? (racer.vy > 0 ? -0.32 : 0.22) : Math.sin(p) * 0.08;
+
+        // Snag / stumble animation when hitting or jumping over a wrong answer
+        if (racer.stumbleTimer > 0) {
+          const t = racer.stumbleTimer;
+          rig.bodyPivot.position.y = 1.05 + Math.abs(Math.sin(t * 24)) * 0.14;
+          rig.bodyPivot.rotation.x = 0.36 + Math.sin(t * 32) * 0.12;
+          rig.riderGroup.rotation.x = 0.45;
+          rig.headPivot.rotation.x = -0.25;
+          root.position.z = racer.zOffset + Math.sin(t * 18) * 0.38;
+        } else {
+          rig.bodyPivot.position.y = 1.25 + Math.abs(Math.sin(p)) * 0.14;
+          rig.bodyPivot.rotation.x = pitchX;
+          rig.riderGroup.rotation.x = racer.isJumping ? 0.24 : Math.cos(p) * 0.08;
+          rig.headPivot.rotation.x = Math.sin(p * 0.5) * 0.06;
+        }
+
+        root.rotation.z = leanZ;
+
+        // Four-beat gallop limb swing
+        const swingFront = racer.isJumping ? -0.65 : Math.sin(p) * 0.72;
+        const swingBack = racer.isJumping ? 0.65 : Math.sin(p + Math.PI) * 0.72;
+
+        rig.legs.fl.legPivot.rotation.x = swingFront;
+        rig.legs.fr.legPivot.rotation.x = swingFront * 0.82 + 0.15;
+        rig.legs.bl.legPivot.rotation.x = swingBack;
+        rig.legs.br.legPivot.rotation.x = swingBack * 0.82 + 0.15;
+
+        rig.neckGroup.rotation.x = -0.52 + Math.cos(p) * 0.14 - (racer.isJumping ? 0.2 : 0);
+        rig.tailPivot.rotation.x = 0.35 + Math.sin(p * 1.4) * 0.22;
+      }
+
+      handleCorrectAnswer(value, jumpedOver) {
+        this.combo += 1;
+        this.bestCombo = Math.max(this.bestCombo, this.combo);
+        this.correctCount += 1;
+
+        const bonusMultiplier = Math.min(4, 1 + Math.floor((this.combo - 1) / 2));
+        const basePoints = 100 * bonusMultiplier;
+        const extraJumpBonus = jumpedOver ? 50 * bonusMultiplier : 0;
+        const gained = basePoints + extraJumpBonus;
+
+        this.score += gained;
+        this.player1.score = this.score;
+        this.player1.correct = this.correctCount;
+
+        const earnedCoins = (jumpedOver ? 25 : 15) + Math.min(25, (this.combo - 1) * 5);
+        this.cosmeticState.coins += earnedCoins;
+        saveCosmeticState(this.cosmeticState);
+        this.refreshCosmeticUI();
+
+        this.currentSpeed = Math.min(24.5, this.currentSpeed + 0.35);
+
+        this.sound.playCorrect(this.combo);
+        this.triggerFlash('rgba(16, 185, 129, 0.24)');
+        const trailDef = getCosmeticItem('trail', this.cosmeticState.equipped.trail);
+        this.spawnDustBurst(
+          this.player1.x,
+          jumpedOver ? 1.6 : 1.0,
+          this.player1.zOffset - 0.5,
+          jumpedOver ? 20 : 14,
+          jumpedOver ? 0xfacc15 : trailDef.color
+        );
+
+        const label = jumpedOver
+          ? `Atlayarak Doğru! +${basePoints} +${extraJumpBonus} Ek Puan (+🪙${earnedCoins})`
+          : `Doğru! +${gained} (${value}) (+🪙${earnedCoins})`;
+        this.spawnScreenPopup(label, jumpedOver ? '#fde047' : '#4ade80', 0.5, 0.38);
+        this.updateHUD();
+        this.updateMultiScoreboard();
+      }
+
+      handleWrongAnswer(value, jumpedOver) {
+        // Jumping over a wrong answer always forces landing / snagging on the obstacle
+        this.player1.isJumping = false;
+        this.player1.y = 0;
+        this.player1.vy = 0;
+        this.player1.stumbleTimer = 0.78;
+
+        this.combo = 0;
+        this.lives = Math.max(0, this.lives - 1);
+        this.score = Math.max(0, this.score - 40);
+        this.player1.score = this.score;
+        this.currentSpeed = Math.max(this.baseSpeed, this.currentSpeed - 2.2);
+
+        this.sound.playWrong();
+        this.triggerFlash('rgba(239, 68, 68, 0.34)');
+        this.spawnDustBurst(this.player1.x, 0.85, this.player1.zOffset - 0.6, 18, 0xef4444);
+
+        const msg = jumpedOver
+          ? `Yanlış Cevaba Takıldın! (${value} ≠ ${this.currentQuestion.answer}) ❤️-1`
+          : `Yanlış Engel! (${value} ≠ ${this.currentQuestion.answer}) ❤️-1`;
+        this.spawnScreenPopup(msg, '#f87171', 0.5, 0.38);
+        this.updateHUD();
+        this.updateMultiScoreboard();
+
+        if (this.lives <= 0) {
+          window.setTimeout(() => this.triggerGameOver(), 550);
+        }
+      }
+
+      animateBurstHide(mesh) {
+        if (!mesh) return;
+        mesh.scale.setScalar(1.22);
+        window.setTimeout(() => {
+          mesh.visible = false;
+        }, 120);
+      }
+
+      spawnTrailParticle(x, y, z, trailDef) {
+        let geo;
+        if (trailDef.shape === 'star') {
+          geo = new THREE.OctahedronGeometry(0.18, 0);
+        } else if (trailDef.shape === 'spark') {
+          geo = new THREE.TetrahedronGeometry(0.16, 0);
+        } else if (trailDef.shape === 'leaf') {
+          geo = new THREE.ConeGeometry(0.15, 0.28, 4);
+        } else {
+          geo = new THREE.DodecahedronGeometry(0.2, 0);
+        }
+
+        const colorHex = Math.random() < 0.65 ? trailDef.color : trailDef.secondaryColor;
+        const mat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          flatShading: true,
+          roughness: trailDef.shape === 'spark' || trailDef.shape === 'star' ? 0.3 : 0.88,
+          emissive: trailDef.shape === 'spark' || trailDef.shape === 'star' ? colorHex : 0x000000,
+          emissiveIntensity: trailDef.shape === 'spark' || trailDef.shape === 'star' ? 0.25 : 0
+        });
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(
+          x + (Math.random() - 0.5) * 0.75,
+          y + Math.random() * 0.25,
+          z + (Math.random() - 0.5) * 0.4
+        );
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 1.8,
+          1.1 + Math.random() * 1.8,
+          1.4 + Math.random() * 1.6
+        );
+
+        this.scene.add(mesh);
+        this.particles.push({
+          mesh,
+          vel,
+          age: 0,
+          life: 0.42 + Math.random() * 0.22
+        });
+      }
+
+      spawnDustBurst(x, y, z, count = 10, colorHex = 0xe8b07d) {
+        const geo = new THREE.DodecahedronGeometry(0.22, 0);
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: colorHex,
+            flatShading: true,
+            roughness: 0.85
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(
+            x + (Math.random() - 0.5) * 1.1,
+            y + (Math.random() - 0.3) * 0.6,
+            z + (Math.random() - 0.5) * 0.9
+          );
+          const vel = new THREE.Vector3(
+            (Math.random() - 0.5) * 5.2,
+            1.6 + Math.random() * 4.2,
+            (Math.random() - 0.5) * 4.2
+          );
+          this.scene.add(mesh);
+          this.particles.push({
+            mesh,
+            vel,
+            age: 0,
+            life: 0.45 + Math.random() * 0.25
+          });
+        }
+      }
+
+      updateParticles(dt) {
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.age += dt;
+          if (p.age >= p.life) {
+            this.scene.remove(p.mesh);
+            if (p.mesh.material) p.mesh.material.dispose();
+            this.particles.splice(i, 1);
+            continue;
+          }
+          p.vel.y -= 9.5 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.rotation.x += dt * 5;
+          p.mesh.rotation.y += dt * 4;
+          const ratio = 1 - p.age / p.life;
+          p.mesh.scale.setScalar(Math.max(0.05, ratio));
+        }
+      }
+
+      clearParticles() {
+        this.particles.forEach((p) => {
+          this.scene.remove(p.mesh);
+          if (p.mesh.material) p.mesh.material.dispose();
+        });
+        this.particles = [];
+      }
+
+      // =========================================================================
+      // 8. UI, COSMETIC WARDROBE, INPUTS & RENDER LOOP
+      // =========================================================================
+      updateHUD() {
+        document.getElementById('hud-score').textContent = String(this.score);
+        document.getElementById('hud-coins').textContent = String(this.cosmeticState.coins);
+
+        const hearts = '❤️'.repeat(this.lives) + '🖤'.repeat(Math.max(0, this.maxLives - this.lives));
+        document.getElementById('hud-hearts').textContent = hearts;
+
+        const comboVal = Math.max(1, this.combo);
+        document.getElementById('hud-combo').textContent = `x${comboVal}`;
+      }
+
+      updateMultiScoreboard() {
+        const board = document.getElementById('multi-scoreboard');
+        if (!board || this.mode !== 'multi' || this.phase !== 'playing') return;
+        const activeRacers = this.racers.filter((r) => r.active);
+        board.innerHTML = activeRacers
+          .map(
+            (r) => `<div class="hud-pill rounded-xl px-3 py-1 text-xs font-bold flex items-center gap-2">
+              <span class="${r.colorClass}">${r.name}:</span>
+              <span class="font-western text-white">${r.score}</span>
+            </div>`
+          )
+          .join('');
+      }
+
+      refreshCosmeticUI() {
+        const coins = this.cosmeticState.coins;
+        ['hud-coins', 'menu-coins', 'cosmetic-coins'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = String(coins);
+        });
+
+        const hatItem = getCosmeticItem('hat', this.cosmeticState.equipped.hat);
+        const coatItem = getCosmeticItem('coat', this.cosmeticState.equipped.coat);
+        const trailItem = getCosmeticItem('trail', this.cosmeticState.equipped.trail);
+
+        const eqHatLabel = document.getElementById('equipped-hat-label');
+        const eqCoatLabel = document.getElementById('equipped-coat-label');
+        const eqTrailLabel = document.getElementById('equipped-trail-label');
+        const prevIcon = document.getElementById('preview-hat-icon');
+        const prevTitle = document.getElementById('preview-summary-title');
+        const prevDesc = document.getElementById('preview-summary-desc');
+
+        if (eqHatLabel) eqHatLabel.textContent = hatItem.name;
+        if (eqCoatLabel) eqCoatLabel.textContent = coatItem.name;
+        if (eqTrailLabel) eqTrailLabel.textContent = trailItem.name;
+        if (prevIcon) prevIcon.textContent = hatItem.icon;
+        if (prevTitle) prevTitle.textContent = hatItem.name;
+        if (prevDesc) prevDesc.textContent = `${coatItem.name} • ${trailItem.name}`;
+
+        const grid = document.getElementById('cosmetic-items-grid');
+        if (!grid) return;
+
+        const cat = this.activeCosmeticTab;
+        const items = COSMETICS_CATALOG[cat] || [];
+        const unlockedSet = new Set(this.cosmeticState.unlocked[cat] || []);
+        const equippedId = this.cosmeticState.equipped[cat];
+
+        grid.innerHTML = items
+          .map((item) => {
+            const isUnlocked = item.cost === 0 || unlockedSet.has(item.id);
+            const isEquipped = equippedId === item.id;
+            const canAfford = coins >= item.cost;
+
+            let actionBtnHtml = '';
+            if (isEquipped) {
+              actionBtnHtml = `<span class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500/25 text-emerald-300 border border-emerald-400/50">✓ Kuşanıldı</span>`;
+            } else if (isUnlocked) {
+              actionBtnHtml = `<button data-cos-action="equip" data-cos-cat="${cat}" data-cos-id="${item.id}" type="button" class="cos-item-btn western-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-amber-950 border border-amber-200 cursor-pointer">Kuşan</button>`;
+            } else {
+              actionBtnHtml = `<button data-cos-action="buy" data-cos-cat="${cat}" data-cos-id="${item.id}" type="button" class="cos-item-btn western-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${canAfford ? 'bg-yellow-400 hover:bg-yellow-300 text-amber-950 border border-yellow-100 cursor-pointer' : 'bg-stone-800/80 text-stone-400 border border-stone-600/40 cursor-not-allowed'}">🪙 ${item.cost} Aç</button>`;
+            }
+
+            return `
+              <div class="rounded-2xl p-3.5 border ${isEquipped ? 'bg-amber-950/75 border-amber-400 shadow-lg' : 'bg-black/35 border-amber-400/20'} flex flex-col justify-between gap-3">
+                <div class="flex items-start gap-3">
+                  <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-2xl shrink-0">
+                    ${item.icon}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-western text-base font-bold text-amber-100 truncate">${item.name}</div>
+                    <p class="text-xs text-amber-100/70 leading-snug mt-0.5">${item.desc}</p>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between pt-1 border-t border-white/10">
+                  <span class="text-[11px] font-semibold ${isUnlocked ? 'text-emerald-300/85' : 'text-yellow-300/85'}">
+                    ${isUnlocked ? 'Sahip Olundu' : `Fiyat: ${item.cost} Altın`}
+                  </span>
+                  ${actionBtnHtml}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      handleCosmeticAction(action, category, itemId) {
+        const item = getCosmeticItem(category, itemId);
+        if (!item) return;
+
+        if (!this.cosmeticState.unlocked[category]) {
+          this.cosmeticState.unlocked[category] = [];
+        }
+
+        if (action === 'buy') {
+          if (this.cosmeticState.unlocked[category].includes(itemId)) {
+            action = 'equip';
+          } else if (this.cosmeticState.coins >= item.cost) {
+            this.cosmeticState.coins -= item.cost;
+            this.cosmeticState.unlocked[category].push(itemId);
+            this.cosmeticState.equipped[category] = itemId;
+            saveCosmeticState(this.cosmeticState);
+            this.applyCosmeticsToPlayer1();
+            this.refreshCosmeticUI();
+            this.updateHUD();
+            this.sound.playCorrect(2);
+            this.showToast(`🎉 "${item.name}" açıldı ve kuşanıldı!`);
+          } else {
+            this.sound.playWrong();
+            this.showToast('Yeterli altının yok! Doğru çarpımlarla altın topla.');
+          }
+          return;
+        }
+
+        if (action === 'equip') {
+          if (item.cost === 0 || this.cosmeticState.unlocked[category].includes(itemId)) {
+            this.cosmeticState.equipped[category] = itemId;
+            saveCosmeticState(this.cosmeticState);
+            this.applyCosmeticsToPlayer1();
+            this.refreshCosmeticUI();
+            this.sound.playLaneSwitch();
+            this.showToast(`✓ "${item.name}" kuşanıldı.`);
+          }
+        }
+      }
+
+      triggerFlash(color) {
+        const overlay = document.getElementById('flash-overlay');
+        if (!overlay) return;
+        overlay.style.backgroundColor = color;
+        overlay.style.opacity = '1';
+        window.setTimeout(() => {
+          overlay.style.opacity = '0';
+        }, 180);
+      }
+
+      spawnScreenPopup(text, color, xRatio = 0.5, yRatio = 0.36) {
+        const container = document.getElementById('popup-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = 'floating-popup fixed font-western font-bold text-sm sm:text-lg px-4 py-1.5 rounded-2xl bg-black/75 border border-white/20 shadow-xl text-center whitespace-nowrap';
+        el.style.left = `${xRatio * 100}%`;
+        el.style.top = `${yRatio * 100}%`;
+        el.style.color = color;
+        el.textContent = text;
+        container.appendChild(el);
+        window.setTimeout(() => {
+          el.remove();
+        }, 1160);
+      }
+
+      showToast(message) {
+        const toast = document.getElementById('toast-banner');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        window.clearTimeout(this.toastTimer);
+        this.toastTimer = window.setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      bindUI() {
+        const singleBtn = document.getElementById('mode-single-btn');
+        const multiBtn = document.getElementById('mode-multi-btn');
+        const submodeBox = document.getElementById('multi-submode-box');
+        const botsBtn = document.getElementById('submode-bots-btn');
+        const local2pBtn = document.getElementById('submode-local2p-btn');
+
+        singleBtn.addEventListener('click', () => {
+          this.mode = 'single';
+          singleBtn.className = 'western-btn px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-amber-950 border border-amber-200 cursor-pointer';
+          multiBtn.className = 'western-btn px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border border-amber-400/30 cursor-pointer';
+          submodeBox.classList.add('hidden');
+          this.syncRacerVisibility();
+        });
+
+        multiBtn.addEventListener('click', () => {
+          this.mode = 'multi';
+          multiBtn.className = 'western-btn px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-amber-950 border border-amber-200 cursor-pointer';
+          singleBtn.className = 'western-btn px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border border-amber-400/30 cursor-pointer';
+          submodeBox.classList.remove('hidden');
+          this.syncRacerVisibility();
+        });
+
+        botsBtn.addEventListener('click', () => {
+          this.multiSubmode = 'bots';
+          botsBtn.className = 'western-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white border border-emerald-300/60 cursor-pointer';
+          local2pBtn.className = 'western-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-stone-800/90 text-amber-200 border border-amber-400/25 cursor-pointer';
+          this.syncRacerVisibility();
+        });
+
+        local2pBtn.addEventListener('click', () => {
+          this.multiSubmode = 'local2p';
+          local2pBtn.className = 'western-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-sky-600 text-white border border-sky-300/60 cursor-pointer';
+          botsBtn.className = 'western-btn px-2.5 py-2 rounded-xl text-xs font-bold bg-stone-800/90 text-amber-200 border border-amber-400/25 cursor-pointer';
+          this.syncRacerVisibility();
+        });
+
+        document.querySelectorAll('.range-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.tableRange = btn.getAttribute('data-range') || '2-9';
+            document.querySelectorAll('.range-btn').forEach((b) => {
+              b.className = 'range-btn western-btn px-2.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border border-amber-400/30 cursor-pointer';
+            });
+            btn.className = 'range-btn western-btn px-2.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-amber-950 border border-amber-200 cursor-pointer';
+            if (this.phase === 'menu') {
+              this.clearObstacles();
+              this.spawnObstacleWave(-48);
+              this.spawnObstacleWave(-90);
+              this.syncQuestionBanner();
+            }
+          });
+        });
+
+        document.getElementById('btn-start-game').addEventListener('click', () => this.startGame());
+        document.getElementById('btn-restart').addEventListener('click', () => this.startGame());
+        document.getElementById('btn-back-menu').addEventListener('click', () => this.returnToMenu());
+        document.getElementById('btn-menu').addEventListener('click', () => this.returnToMenu());
+
+        const cosModal = document.getElementById('cosmetics-modal');
+        const openCos = () => {
+          this.refreshCosmeticUI();
+          cosModal.classList.remove('hidden');
+        };
+        const closeCos = () => {
+          cosModal.classList.add('hidden');
+        };
+
+        document.getElementById('btn-open-cosmetics').addEventListener('click', openCos);
+        document.getElementById('btn-hud-cosmetics').addEventListener('click', openCos);
+        document.getElementById('btn-close-cosmetics').addEventListener('click', closeCos);
+        cosModal.addEventListener('click', (e) => {
+          if (e.target === cosModal) closeCos();
+        });
+
+        document.querySelectorAll('.cos-tab').forEach((tabBtn) => {
+          tabBtn.addEventListener('click', () => {
+            const cat = tabBtn.getAttribute('data-cat') || 'hat';
+            this.activeCosmeticTab = cat;
+            document.querySelectorAll('.cos-tab').forEach((b) => {
+              b.className = 'cos-tab western-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-950/80 text-amber-200 border border-amber-400/30 cursor-pointer';
+            });
+            tabBtn.className = 'cos-tab western-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-amber-950 border border-amber-200 cursor-pointer';
+            this.refreshCosmeticUI();
+          });
+        });
+
+        document.getElementById('cosmetic-items-grid').addEventListener('click', (e) => {
+          const btn = e.target.closest('.cos-item-btn');
+          if (!btn) return;
+          const action = btn.getAttribute('data-cos-action');
+          const cat = btn.getAttribute('data-cos-cat');
+          const id = btn.getAttribute('data-cos-id');
+          this.handleCosmeticAction(action, cat, id);
+        });
+
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          const on = this.sound.toggle();
+          document.getElementById('sound-icon').textContent = on ? '🔊' : '🔇';
+          document.getElementById('sound-label').textContent = on ? 'Ses Açık' : 'Ses Kapalı';
+        });
+
+        document.getElementById('btn-lane-left').addEventListener('click', () => this.switchLane(this.player1, -1));
+        document.getElementById('btn-lane-right').addEventListener('click', () => this.switchLane(this.player1, 1));
+        document.getElementById('btn-jump').addEventListener('click', () => this.jumpRacer(this.player1));
+      }
+
+      bindInputs() {
+        window.addEventListener('keydown', (e) => {
+          if (this.phase !== 'playing') return;
+
+          if (this.mode === 'multi' && this.multiSubmode === 'local2p') {
+            if (e.key === 'a' || e.key === 'A') {
+              e.preventDefault();
+              this.switchLane(this.player2, -1);
+            } else if (e.key === 'd' || e.key === 'D') {
+              e.preventDefault();
+              this.switchLane(this.player2, 1);
+            } else if (e.key === 'w' || e.key === 'W') {
+              e.preventDefault();
+              this.jumpRacer(this.player2);
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              this.switchLane(this.player1, -1);
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              this.switchLane(this.player1, 1);
+            } else if (e.key === 'ArrowUp' || e.key === ' ') {
+              e.preventDefault();
+              this.jumpRacer(this.player1);
+            }
+            return;
+          }
+
+          if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+            e.preventDefault();
+            this.switchLane(this.player1, -1);
+          } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+            e.preventDefault();
+            this.switchLane(this.player1, 1);
+          } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+            e.preventDefault();
+            this.jumpRacer(this.player1);
+          }
+        });
+
+        const canvas = document.getElementById('game-canvas');
+        canvas.addEventListener(
+          'touchstart',
+          (e) => {
+            if (!e.touches || e.touches.length === 0) return;
+            this.touchStartX = e.touches[0].clientX;
+            this.touchStartY = e.touches[0].clientY;
+          },
+          { passive: true }
+        );
+
+        canvas.addEventListener(
+          'touchend',
+          (e) => {
+            if (this.touchStartX === null || this.touchStartY === null) return;
+            const touch = e.changedTouches && e.changedTouches[0];
+            if (!touch) return;
+            const dx = touch.clientX - this.touchStartX;
+            const dy = touch.clientY - this.touchStartY;
+            this.touchStartX = null;
+            this.touchStartY = null;
+
+            if (Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(dx) && dy < 0) {
+              this.jumpRacer(this.player1);
+            } else if (Math.abs(dx) > 28) {
+              this.switchLane(this.player1, dx > 0 ? 1 : -1);
+            }
+          },
+          { passive: true }
+        );
+
+        window.addEventListener('resize', () => this.handleResize());
+      }
+
+      handleResize() {
+        const w = window.innerWidth;
+        const h = Math.max(1, window.innerHeight);
+        const aspect = w / h;
+        const isPortraitNarrow = aspect < 0.85 || w < 640;
+
+        this.camera.aspect = aspect;
+        this.camera.fov = isPortraitNarrow ? 65 : 56;
+        if (this.phase !== 'playing') {
+          this.camera.position.z = isPortraitNarrow ? 13.6 : 11.4;
+          this.camera.position.y = isPortraitNarrow ? 6.8 : 6.2;
+        }
+        this.camera.updateProjectionMatrix();
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.setSize(w, h);
+      }
+
+      loop(now) {
+        const rawDt = (now - this.lastFrameTime) / 1000;
+        this.lastFrameTime = now;
+        const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+        try {
+          this.update(dt);
+          this.renderer.render(this.scene, this.camera);
+        } catch (err) {
+          // Keep render loop resilient
+        }
+
+        requestAnimationFrame((t) => this.loop(t));
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // Spawn preview waves on menu load
+      const game = new WildWestMultiplicationGame();
+      game.spawnObstacleWave(-48);
+      game.spawnObstacleWave(-90);
+      game.syncQuestionBanner();
+    });
+  </script>
+</body>
+</html>

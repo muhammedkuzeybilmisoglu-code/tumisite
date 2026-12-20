@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TÜMSİTE 5. SINIF EĞLENEREK ÖĞREN</title>
+<title>TUMISITE | 5. Sınıf Eğlenerek Öğren</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
 :root{--p:#806ce8;--pink:#e98cae;--ink:#39364f;--muted:#77748d}
@@ -62,16 +62,37 @@ footer{text-align:center;padding:25px;color:var(--muted)}
 .empty{padding:20px;text-align:center;color:var(--muted);background:#ffffffaa;border-radius:14px}
 @media(max-width:750px){.grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:500px){.grid{grid-template-columns:1fr}.hero{padding:28px 20px}}
+
+/* TUMISITE açılış animasyonu: yıldız, kalıcı iz ve her ı için tek nokta */
+#introSplash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 50% 45%,#fff 0%,#f6edff 48%,#e8dcff 100%);transition:opacity .65s ease,visibility .65s ease}
+#introSplash.hide{opacity:0;visibility:hidden;pointer-events:none}
+.intro-word{position:relative;display:inline-flex;align-items:center;gap:.015em;font-size:clamp(54px,14vw,150px);font-weight:1000;letter-spacing:-.055em;color:#7056d8;text-shadow:0 8px 30px #806ce855;white-space:nowrap}
+.intro-letter{position:relative;z-index:1;display:inline-block;transition:color .3s ease,transform .3s ease,text-shadow .3s ease}
+.intro-letter.changed{color:#e779ad;transform:translateY(-5px);text-shadow:0 0 18px #f4a6d0,0 0 35px #f4a6d088}
+#introTrail{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;z-index:2;pointer-events:none}
+#introTrailPath{fill:none;stroke:#ffd45e;stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px #ffc84c) drop-shadow(0 0 10px #f5a9d4)}
+#introStar{position:absolute;left:0;top:0;z-index:3;font-size:clamp(19px,4vw,34px);line-height:1;opacity:0;pointer-events:none;filter:drop-shadow(0 0 5px #ffd34e) drop-shadow(0 0 12px #ffb8e2);transform:translate(-50%,-50%)}
+.intro-caption{position:absolute;top:calc(50% + clamp(65px,13vw,120px));font-size:clamp(12px,2vw,17px);font-weight:900;letter-spacing:.28em;color:#9887cb;text-transform:uppercase}
+@media(prefers-reduced-motion:reduce){#introSplash{transition:none}}
 </style>
 </head>
 <body>
+<div id="introSplash" aria-label="TUMISITE açılıyor">
+  <div class="intro-word" id="introWord" aria-label="tümısıte">
+    <span class="intro-letter">t</span><span class="intro-letter">ü</span><span class="intro-letter">m</span><span class="intro-letter" id="dotlessOne">ı</span><span class="intro-letter">s</span><span class="intro-letter" id="dotlessTwo">ı</span><span class="intro-letter">t</span><span class="intro-letter">e</span>
+    <svg id="introTrail" aria-hidden="true"><path id="introTrailPath"></path></svg>
+    <span id="introStar" aria-hidden="true">✦</span>
+  </div>
+  <div class="intro-caption">EĞLENEREK ÖĞREN</div>
+</div>
 
 <header>
 <div class="nav">
-<div class="logo">✨ TÜMSİTE</div>
+<div class="logo">✨ TUMISITE</div>
 <nav>
 <button onclick="page('home')">Ana Sayfa</button>
 <button onclick="page('games')">Oyunlar</button>
+<button onclick="page('nova')">🤖 Nova AI</button>
 <button onclick="page('community')">🌍 Topluluk</button>
 <button onclick="page('friends')">🤝 Arkadaşlar</button>
 <button onclick="page('profile')">🖼️ Profilim</button>
@@ -102,6 +123,17 @@ footer{text-align:center;padding:25px;color:var(--muted)}
 <h2>🎮 Oyun Kütüphanesi</h2>
 <input id="gameSearch" class="search" placeholder="Oyun ara..." oninput="renderGames()">
 <div id="gameGrid" class="grid"></div>
+</section>
+
+<section id="nova" class="page hidden">
+<div class="panel">
+  <div class="heading">
+    <h2>🤖 Nova AI</h2>
+    <span class="tag">Yapay Zekâ Asistanı</span>
+  </div>
+  <p>Nova AI artık oyun listesinden ayrı, kendine ait bölümünde!</p>
+  <iframe src="nova_ai_sesli_yapay_zeka_asistan-v4.html" title="Nova AI Sesli Asistan" allow="microphone; autoplay" style="width:100%;height:72vh;min-height:520px;border:1px solid #e7def8;border-radius:16px;background:white"></iframe>
+</div>
 </section>
 
 <section id="community" class="page hidden">
@@ -334,16 +366,16 @@ Admin oyunları Oyunlar sayfasında otomatik görünür. Yalnızca güvendiğin 
 const $=id=>document.getElementById(id);
 
 const games=[
-["Fatih'in Emri – İstanbul'un Fethi","1453_i_stanbul_un_fethi_fatih_in_emri_3d (3).html","Türkçe","🏰"],
+["3D Futbol Penaltı","3d_futbol_penalt_rastgele_eventler_3d_final_sahnesi (4) - Kopya.html","Matematik","⚽"],
+["Mat Arena","5_s_n_f_arpma_b_lme_3d_d_ello_arenas (2) (1) (1).html","Matematik","⚔️"],
+["1453 – İstanbul’un Fethi","1453_i_stanbul_un_fethi_fatih_in_emri_3d (3).html","Türkçe","🏰"],
+["Büyük Sınav Kaçışı 3","buyuk-sinav-kacisi-3-v3.html","Matematik","📝"],
+["Buzulda Hayatta Kalma","Buzul_Hayatta_Kalma_-_Gelişmiş_Sürüm_3D (1) - Kopya.html","Matematik","🧊"],
 ["Doors Matematik Oteli","doors_matematik_oteli_3d_fps (2) - Kopya.html","Matematik","🚪"],
-["NiceCity Açı Treni","NiceCity_Aci_Treni (1) (4) - Kopya.html","Matematik","🚂"],
 ["Kırmızı Işık, Yeşil Işık – Açı Oyunu","Kırmızı Işık, Yeşil Işık – Açı Oyunu (3) (1) - Kopya.html","Matematik","🚦"],
 ["Matematik Antrenmanı","mat_akm_nisan_antrenmani (1)(1) (1) - Kopya.html","Matematik","➗"],
-["Büyük Sınav","buyuk_sinav_tum_okul (2) - Kopya.html","Matematik","📝"],
-["Buzulda Hayatta Kalma","Buzul_Hayatta_Kalma_-_Gelişmiş_Sürüm_3D (1) - Kopya.html","Matematik","🧊"],
-["Nasıl Balık Tutulur?","nas_l_bal_k_tutulur_3d_bal_k_av.html","Matematik","🎣"],
-["3D Futbol Penaltı","3d_futbol_penalt_rastgele_eventler_3d_final_sahnesi (4).html","Matematik","⚽"],
-["Nova AI Sesli Asistan","nova_ai_sesli_yapay_zeka_asistan (6).html","Matematik","🤖"]
+["NiceCity Açı Treni","NiceCity_Aci_Treni (1) (4) - Kopya.html","Matematik","🚂"],
+["Nasıl Balık Tutulur?","nas_l_bal_k_tutulur_3d_bal_k_av.html","Beden Eğitimi","🎣"]
 ];
 
 const icons=["🎮","⚽","🚀","🔥","👑","🐉","🧠","🎯","🌈","💎","🏆","🦊","🚂","🤖","🌟","🎨","🧩","🐱","🦁","🍀","🌍","🎲","🛸","🏰"];
@@ -1666,6 +1698,78 @@ renderUploadedGames();
 renderFriends();
 renderReports();
 renderMyJoinRequests();
+</script>
+
+<script>
+(() => {
+  const splash = document.getElementById('introSplash');
+  const word = document.getElementById('introWord');
+  const first = document.getElementById('dotlessOne');
+  const second = document.getElementById('dotlessTwo');
+  const path = document.getElementById('introTrailPath');
+  const star = document.getElementById('introStar');
+  if (!splash || !word || !first || !second || !path || !star) return;
+
+  // Yıldız, çizimdeki gibi ekranın sol üstünden kıvrılarak gelir.
+  // Her ı'nın tam üstünde küçük, dolu bir nokta bırakır.
+  const wordBox = word.getBoundingClientRect();
+  const a = first.getBoundingClientRect();
+  const b = second.getBoundingClientRect();
+  const x1 = a.left + a.width / 2 - wordBox.left;
+  const x2 = b.left + b.width / 2 - wordBox.left;
+  const dotRadius = Math.max(2.2, Math.min(3.2, wordBox.height * 0.022));
+  const y1 = a.top - wordBox.top - dotRadius * 2.2;
+  const y2 = b.top - wordBox.top - dotRadius * 2.2;
+
+  // Başlangıç noktası ekranın sol üst kenarına yakın; yol kelimenin üzerinden yay çizerek geçer.
+  const startX = -wordBox.left - 12;
+  const startY = -wordBox.top + 24;
+  const endX = wordBox.width + 34;
+  const endY = wordBox.height * 0.42;
+  const approach1 = `M ${startX} ${startY} C ${startX+wordBox.width*.20} ${startY+wordBox.height*.52}, ${x1-wordBox.width*.22} ${y1-wordBox.height*.95}, ${x1} ${y1}`;
+  const circle1 = `A ${dotRadius} ${dotRadius} 0 1 1 ${x1} ${y1+0.01} A ${dotRadius} ${dotRadius} 0 1 1 ${x1} ${y1}`;
+  const between = `C ${x1+wordBox.width*.16} ${y1-wordBox.height*.72}, ${x2-wordBox.width*.16} ${y2-wordBox.height*.72}, ${x2} ${y2}`;
+  const circle2 = `A ${dotRadius} ${dotRadius} 0 1 1 ${x2} ${y2+0.01} A ${dotRadius} ${dotRadius} 0 1 1 ${x2} ${y2}`;
+  const finish = `C ${x2+wordBox.width*.18} ${y2-wordBox.height*.65}, ${endX-wordBox.width*.10} ${endY-wordBox.height*.2}, ${endX} ${endY}`;
+  const fullD = `${approach1} ${circle1} ${between} ${circle2} ${finish}`;
+  path.setAttribute('d', fullD);
+
+  // Harflerin değişmesi için küçük dairelerin tamamlandığı mesafeleri ölç.
+  const ns = 'http://www.w3.org/2000/svg';
+  const measure = document.createElementNS(ns, 'path');
+  measure.setAttribute('d', `${approach1} ${circle1}`);
+  const firstDotEnd = measure.getTotalLength();
+  measure.setAttribute('d', `${approach1} ${circle1} ${between} ${circle2}`);
+  const secondDotEnd = measure.getTotalLength();
+
+  const total = path.getTotalLength();
+  path.style.strokeDasharray = total;
+  path.style.strokeDashoffset = total;
+  const duration = 4300;
+  let startTime = null;
+  star.style.opacity = '1';
+
+  function animate(now) {
+    if (startTime === null) startTime = now;
+    const progress = Math.min(1, (now - startTime) / duration);
+    const eased = progress < .5 ? 2*progress*progress : 1-Math.pow(-2*progress+2,2)/2;
+    const distance = total * eased;
+    path.style.strokeDashoffset = total - distance;
+    const point = path.getPointAtLength(distance);
+    star.style.left = point.x + 'px';
+    star.style.top = point.y + 'px';
+
+    if (distance >= firstDotEnd) first.classList.add('changed');
+    if (distance >= secondDotEnd) second.classList.add('changed');
+    if (progress < 1) requestAnimationFrame(animate);
+    else {
+      star.style.opacity = '0';
+      window.setTimeout(() => splash.classList.add('hide'), 650);
+      window.setTimeout(() => splash.remove(), 1350);
+    }
+  }
+  requestAnimationFrame(animate);
+})();
 </script>
 </body>
 </html>

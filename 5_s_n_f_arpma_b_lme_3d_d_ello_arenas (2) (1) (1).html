@@ -1,0 +1,2043 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>5. Sınıf Matematik Düello Arenası — 3D Çarpma & Bölme</title>
+  <!-- Tailwind CSS for clean, airy, responsive UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Fredoka for crisp readability and game charm -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    /* Custom typography & smooth mobile/desktop game styling */
+    :root {
+      --font-display: 'Fredoka', 'Inter', sans-serif;
+      --font-body: 'Inter', sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-body);
+      background-color: #0f172a;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Glassmorphic airy panels */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .glass-light {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+    }
+
+    /* Tactile game buttons with subtle depth */
+    .btn-game {
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.12s ease, filter 0.15s ease;
+    }
+    .btn-game:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+    .btn-game:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+
+    /* Floating popup animations */
+    @keyframes floatUpFade {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 10px) scale(0.85);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -6px) scale(1.06);
+      }
+      80% {
+        opacity: 1;
+        transform: translate(-50%, -38px) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -56px) scale(0.92);
+      }
+    }
+
+    .popup-anim {
+      animation: floatUpFade 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Custom subtle scrollbars inside customization modal */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(148, 163, 184, 0.12);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-viewport 3D Three.js Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Toast / Message Banner (replaces alert/confirm) -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-[92vw] max-w-md"></div>
+
+  <!-- Floating Combat / Coin / Recoil Popups Layer -->
+  <div id="popup-layer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+  <!-- TOP HUD BAR (Airy, uncluttered, responsive) -->
+  <header id="top-hud" class="fixed top-0 inset-x-0 z-30 p-2.5 sm:p-4 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Left: Mode badge, Streak & Team/Duel score -->
+    <div class="flex items-center gap-2 pointer-events-auto flex-wrap">
+      <button id="btn-open-lobby" class="btn-game glass-panel text-white rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="hud-mode-label">Solo Antrenman</span>
+        <span class="text-slate-300 text-xs">▾</span>
+      </button>
+
+      <div class="glass-panel text-white rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center gap-1.5 text-xs sm:text-sm font-bold">
+        <span class="text-amber-400">🔥</span>
+        <span id="hud-streak">0</span>
+        <span class="hidden md:inline text-slate-300 font-normal">Seri</span>
+      </div>
+
+      <div id="hud-score-box" class="glass-panel text-white rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-semibold">
+        <span class="text-emerald-300">✓</span>
+        <span id="hud-correct">0</span>
+        <span class="text-slate-400">/</span>
+        <span class="text-rose-300">✕</span>
+        <span id="hud-wrong">0</span>
+      </div>
+
+      <!-- Team / Rival indicator shown in Duel / Team modes -->
+      <div id="hud-duel-status" class="hidden glass-panel text-white rounded-2xl px-3 py-2 text-xs sm:text-sm font-semibold items-center gap-2">
+        <span class="text-sky-300">Sen: <strong id="hud-my-pts">0</strong></span>
+        <span class="text-slate-400">vs</span>
+        <span class="text-amber-300">Rakip: <strong id="hud-opp-pts">0</strong></span>
+      </div>
+    </div>
+
+    <!-- Right: Ortaçağ Sikkesi (Medium Medieval Coin) + Customize + Sound + Download HTML -->
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <div class="glass-panel text-white rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-2 text-xs sm:text-sm font-bold" title="Ortaçağ Gümüş/Altın Sikkesi">
+        <span class="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-br from-amber-200 via-yellow-400 to-amber-600 text-slate-900 text-xs font-extrabold shadow-inner">¤</span>
+        <span id="hud-coins" class="text-amber-200">120</span>
+        <span class="hidden sm:inline text-xs text-slate-300 font-medium">Sikke</span>
+      </div>
+
+      <button id="btn-open-customizer" class="btn-game glass-panel hover:bg-indigo-600/80 text-white rounded-2xl px-3 py-2 sm:px-3.5 sm:py-2.5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold">
+        <span>⚔️</span>
+        <span class="hidden sm:inline">Özelleştir</span>
+      </button>
+
+      <button id="btn-toggle-sound" class="btn-game glass-panel text-white rounded-2xl p-2 sm:p-2.5 text-sm sm:text-base" title="Ses Aç/Kapat">
+        <span id="sound-icon">🔊</span>
+      </button>
+
+      <button id="btn-download-html" class="btn-game glass-panel hover:bg-emerald-600/80 text-white rounded-2xl px-2.5 py-2 sm:px-3 sm:py-2.5 text-xs font-semibold hidden md:flex items-center gap-1" title="Tek Dosya HTML Olarak İndir">
+        <span>⬇</span>
+        <span>HTML</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- FLOATING 5TH-GRADE MATH QUESTION CARD (Top-Center / Airy) -->
+  <section id="question-banner" class="fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-xl pointer-events-none">
+    <div class="glass-panel rounded-3xl px-4 py-3 sm:px-7 sm:py-4 text-center border-white/20">
+      <div class="flex items-center justify-center gap-2 text-[11px] sm:text-xs uppercase tracking-wider text-sky-200 font-semibold mb-1">
+        <span id="q-topic-badge" class="px-2.5 py-0.5 rounded-full bg-sky-500/25 border border-sky-300/30">5. Sınıf Çarpma</span>
+        <span id="q-unique-counter" class="text-slate-300">Soru #1 • Benzersiz</span>
+      </div>
+      <div id="question-text" class="font-display text-2xl sm:text-4xl md:text-[2.6rem] font-bold text-white tracking-wide drop-shadow">
+        24 × 15 = ?
+      </div>
+      <p id="question-hint" class="text-[11px] sm:text-xs text-slate-300 mt-1">
+        Doğru sayıyı taşıyan mankene vur! Yanlış sayı mankeni <span class="text-stone-300 font-semibold">taşa çevirir</span> ve kılıcın <span class="text-rose-300 font-semibold">geri teper</span>.
+      </p>
+    </div>
+  </section>
+
+  <!-- BOTTOM INTERACTIVE CONTROLS & TARGET BUTTONS (Mobile & Desktop friendly) -->
+  <footer id="bottom-controls" class="fixed bottom-0 inset-x-0 z-20 p-3 sm:p-5 pointer-events-none flex flex-col items-center gap-2.5">
+    <!-- Large tactile attack buttons for Left/Right target dummies (works via tap, click, or keys A/D, Left/Right, 1/2) -->
+    <div class="w-full max-w-2xl grid grid-cols-2 gap-3 sm:gap-5 pointer-events-auto">
+      <button id="btn-strike-left" class="btn-game glass-panel hover:bg-sky-500/25 active:bg-sky-500/40 border-sky-300/35 text-white rounded-3xl py-3 px-4 sm:py-4 sm:px-6 flex flex-col items-center justify-center shadow-xl">
+        <span class="text-[11px] uppercase tracking-wider text-sky-200 font-semibold">Sol Mankene Vur [← / A]</span>
+        <span id="target-left-val" class="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">360</span>
+      </button>
+
+      <button id="btn-strike-right" class="btn-game glass-panel hover:bg-amber-500/25 active:bg-amber-500/40 border-amber-300/35 text-white rounded-3xl py-3 px-4 sm:py-4 sm:px-6 flex flex-col items-center justify-center shadow-xl">
+        <span class="text-[11px] uppercase tracking-wider text-amber-200 font-semibold">Sağ Mankene Vur [→ / D]</span>
+        <span id="target-right-val" class="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">340</span>
+      </button>
+    </div>
+
+    <div class="glass-panel rounded-full px-4 py-1.5 text-[11px] sm:text-xs text-slate-200 flex items-center gap-3 pointer-events-auto">
+      <span>3D mankenlere doğrudan tıkla/dokun veya tuşları kullan</span>
+      <span class="text-slate-500">•</span>
+      <button id="btn-quick-custom" class="text-amber-300 hover:text-amber-200 font-semibold underline underline-offset-2">20+ Kılıç & Zırh</button>
+    </div>
+  </footer>
+
+  <!-- MODE & ONLINE ROOM LOBBY MODAL -->
+  <div id="lobby-modal" class="fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 hidden">
+    <div class="glass-light rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto custom-scroll p-5 sm:p-7 text-slate-800">
+      <div class="flex items-start justify-between gap-4 border-b border-slate-200/80 pb-4">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 mb-1.5">5. Sınıf Matematik • 3D Arena</span>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-900">Düello Modu & Oda Seçimi</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1">Tek kişilik antrenman, 1v1 düello veya takımlı arena modunu seçip hemen savaşa başla.</p>
+        </div>
+        <button id="btn-close-lobby" class="btn-game rounded-2xl w-10 h-10 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center shrink-0">✕</button>
+      </div>
+
+      <!-- Mode Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
+        <button data-mode="solo" class="mode-card btn-game text-left rounded-2xl p-4 border-2 border-indigo-500 bg-indigo-50/70">
+          <div class="text-2xl mb-1.5">🎯</div>
+          <div class="font-display font-bold text-base text-slate-900">Solo Antrenman</div>
+          <p class="text-xs text-slate-600 mt-1">Kendi hızında sonsuz 5. sınıf çarpma & bölme soruları çöz, sikke ve seri kas.</p>
+        </button>
+
+        <button data-mode="duel1v1" class="mode-card btn-game text-left rounded-2xl p-4 border-2 border-slate-200 bg-white hover:border-sky-400">
+          <div class="text-2xl mb-1.5">⚔️</div>
+          <div class="font-display font-bold text-base text-slate-900">1v1 Düello</div>
+          <p class="text-xs text-slate-600 mt-1">Rakip şövalye ile aynı soruda yarış! Hızlı ve doğru vuruş düello puanı kazandırır.</p>
+        </button>
+
+        <button data-mode="team" class="mode-card btn-game text-left rounded-2xl p-4 border-2 border-slate-200 bg-white hover:border-emerald-400">
+          <div class="text-2xl mb-1.5">🛡️</div>
+          <div class="font-display font-bold text-base text-slate-900">Takımlı Düello (2v2)</div>
+          <p class="text-xs text-slate-600 mt-1">Mavi Krallık takımıyla Altın Muhafız takımına karşı arena hakimiyeti kur.</p>
+        </button>
+      </div>
+
+      <!-- Online / Room Matchmaking Box -->
+      <div class="mt-5 rounded-2xl bg-slate-100/90 border border-slate-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs sm:text-sm font-bold text-slate-800">Arena Sunucusu: Hazır & Akıcı</span>
+          </div>
+          <span id="room-code-badge" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700">ODA: #TR5-842</span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input id="custom-room-input" type="text" maxlength="14" placeholder="Oda kodu gir (örn. SINIF5A)..." class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="btn-join-room" class="btn-game rounded-xl bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 text-sm font-semibold">Odaya Bağlan</button>
+          <button id="btn-quick-match" class="btn-game rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 text-sm font-semibold">Hızlı Eşleş</button>
+        </div>
+        <p id="lobby-status-msg" class="text-xs text-slate-600 mt-2.5">Tüm modlarda sorular benzersizdir; aynı soru tekrar gelmez.</p>
+      </div>
+
+      <div class="mt-6 flex items-center justify-between gap-3">
+        <button id="btn-lobby-to-custom" class="btn-game rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 px-4 py-2.5 text-sm font-bold">
+          ⚔️ Karakter, 20+ Kılıç & 20+ Zırh
+        </button>
+        <button id="btn-start-battle" class="btn-game rounded-2xl bg-gradient-to-r from-indigo-600 to-sky-600 text-white px-6 py-3 text-sm sm:text-base font-bold shadow-lg">
+          Arenaya Gir →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOMIZATION MODAL (Appearance + 20+ Swords + 20+ Armors) -->
+  <div id="customizer-modal" class="fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5 hidden">
+    <div class="glass-light rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden text-slate-800">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-white/80">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-900">Şövalye Özelleştirme & Cephanelik</h2>
+          <p class="text-xs text-slate-600">Saç, ten, <strong id="custom-sword-count">22</strong> kılıç ve <strong id="custom-armor-count">22</strong> zırh — her ekipmanın özel avantajı var!</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div class="rounded-2xl bg-amber-100 border border-amber-300 px-3 py-1.5 text-xs sm:text-sm font-extrabold text-amber-900 flex items-center gap-1.5">
+            <span>¤</span>
+            <span id="custom-coins">120</span>
+          </div>
+          <button id="btn-close-customizer" class="btn-game rounded-2xl w-10 h-10 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center">✕</button>
+        </div>
+      </div>
+
+      <!-- Category Tabs -->
+      <div class="px-5 pt-3 bg-slate-50/90 border-b border-slate-200 flex gap-2 overflow-x-auto">
+        <button data-tab="appearance" class="custom-tab btn-game px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold bg-white text-indigo-700 border-t border-x border-slate-200 shrink-0">
+          👤 Saç & Ten
+        </button>
+        <button data-tab="swords" class="custom-tab btn-game px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 shrink-0">
+          ⚔️ Kılıçlar (22)
+        </button>
+        <button data-tab="armors" class="custom-tab btn-game px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 shrink-0">
+          🛡️ Zırhlar (22)
+        </button>
+      </div>
+
+      <!-- Tab Content Area -->
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll flex-1 bg-slate-50/50">
+        <!-- TAB 1: APPEARANCE -->
+        <div id="tab-appearance" class="space-y-5">
+          <div>
+            <h3 class="text-xs uppercase tracking-wider font-bold text-slate-500 mb-2.5">Ten Rengi</h3>
+            <div id="skin-palette" class="flex flex-wrap gap-2.5"></div>
+          </div>
+
+          <div>
+            <h3 class="text-xs uppercase tracking-wider font-bold text-slate-500 mb-2.5">Saç Rengi</h3>
+            <div id="hair-color-palette" class="flex flex-wrap gap-2.5"></div>
+          </div>
+
+          <div>
+            <h3 class="text-xs uppercase tracking-wider font-bold text-slate-500 mb-2.5">Saç Modeli</h3>
+            <div id="hair-style-list" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: 22 SWORDS -->
+        <div id="tab-swords" class="hidden">
+          <div id="swords-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- TAB 3: 22 ARMORS -->
+        <div id="tab-armors" class="hidden">
+          <div id="armors-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+      </div>
+
+      <!-- Active Bonus Summary Footer -->
+      <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="active-bonuses-summary" class="text-slate-700 font-medium flex flex-wrap gap-2"></div>
+        <button id="btn-done-customizing" class="btn-game rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 font-bold">
+          Tamam, Kılıcı Kaldır!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 5. SINIF ÇARPMA & BÖLME 3D DÜELLO ARENASI
+     * High-FPS Three.js + Procedural Web Audio + 22 Swords + 22 Armors +
+     * Non-repeating 5th-grade math generator + Stone petrification & sword recoil.
+     * ============================================================================
+     */
+
+    // --------------------------------------------------------------------------
+    // 1. PROCEDURAL WEB AUDIO SOUND ENGINE (Zero external audio dependencies)
+    // --------------------------------------------------------------------------
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      ensureContext() {
+        if (this.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      playSlash() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Filtered noise whoosh
+        const bufferSize = Math.floor(ctx.sampleRate * 0.16);
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+        }
+
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.frequency.exponentialRampToValueAtTime(1650, now + 0.08);
+        filter.frequency.exponentialRampToValueAtTime(320, now + 0.16);
+        filter.Q.value = 1.6;
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.24, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start(now);
+      }
+
+      playCorrectSplit() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Crisp sword slice + celebratory harmonic chime
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = idx === 0 ? 'triangle' : 'sine';
+          const start = now + idx * 0.045;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.11, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.25);
+        });
+      }
+
+      playCoinClink() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Medieval metallic coin double-clink
+        [1318.5, 1975.5].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const t = now + 0.08 + i * 0.065;
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.02, t + 0.12);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.12, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.19);
+        });
+      }
+
+      playStoneAndRecoil() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Heavy low recoil thud + gritty stone crunch
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.exponentialRampToValueAtTime(46, now + 0.28);
+
+        const lowpass = ctx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.frequency.setValueAtTime(520, now);
+
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.29);
+
+        osc.connect(lowpass);
+        lowpass.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+
+        // Stone crunch burst
+        const len = Math.floor(ctx.sampleRate * 0.18);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.value = 920;
+        hp.Q.value = 2.4;
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.22, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        noise.connect(hp);
+        hp.connect(nGain);
+        nGain.connect(ctx.destination);
+        noise.start(now);
+      }
+
+      playUnlock() {
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [440, 554.37, 659.25, 880].forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + idx * 0.06;
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.11, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.23);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // --------------------------------------------------------------------------
+    // 2. CUSTOMIZATION CATALOG: APPEARANCE, 22 SWORDS & 22 ARMORS
+    // --------------------------------------------------------------------------
+    const SKIN_TONES = [
+      { id: 'light', name: 'Açık Ten', hex: '#ffdbac' },
+      { id: 'warm', name: 'Buğday', hex: '#f1c27d' },
+      { id: 'olive', name: 'Zeytin', hex: '#e0ac69' },
+      { id: 'tan', name: 'Bronz Ten', hex: '#c68642' },
+      { id: 'deep', name: 'Koyu Ten', hex: '#8d5524' },
+      { id: 'frost', name: 'Ayaz Ten', hex: '#e2e8f0' }
+    ];
+
+    const HAIR_COLORS = [
+      { id: 'chestnut', name: 'Kestane', hex: '#5c3317' },
+      { id: 'raven', name: 'Kuzguni', hex: '#1e293b' },
+      { id: 'golden', name: 'Altın Sarı', hex: '#eab308' },
+      { id: 'crimson', name: 'Kızıl', hex: '#dc2626' },
+      { id: 'cobalt', name: 'Kobalt Mavi', hex: '#2563eb' },
+      { id: 'emerald', name: 'Zümrüt', hex: '#059669' },
+      { id: 'violet', name: 'Mor Alev', hex: '#7c3aed' },
+      { id: 'silver', name: 'Gümüş Ak', hex: '#cbd5e1' }
+    ];
+
+    const HAIR_STYLES = [
+      { id: 'round_crop', name: 'Yuvarlak Kesim', icon: '○' },
+      { id: 'spiky_crest', name: 'Dikenli Tepe', icon: '▲' },
+      { id: 'royal_plume', name: 'Sorguçlu', icon: '✦' },
+      { id: 'twin_buns', name: 'Çift Topuz', icon: '◎' }
+    ];
+
+    /**
+     * Generates 22 distinct swords with meaningful gameplay bonuses:
+     * - coinBonus: extra medieval coins per correct hit (e.g., 0.15 = +15%)
+     * - speedBonus: faster swing cooldown & snappy animation (e.g., 0.18 = +18% speed)
+     * - recoilResist: reduces knockback/recoil when hitting a stone/wrong dummy (0..0.65)
+     * - streakBonus: bonus coins per streak level
+     */
+    const SWORDS = [
+      { id: 'sw_01', name: 'Acemi Çelik Kılıç', price: 0, blade: '#cbd5e1', hilt: '#78350f', glow: null, style: 'classic', bonusText: 'Dengeli Başlangıç Kılıcı', coinBonus: 0, speedBonus: 0, recoilResist: 0.05, streakBonus: 0 },
+      { id: 'sw_02', name: 'Sikke Avcısı Pala', price: 35, blade: '#fde047', hilt: '#b45309', glow: '#facc15', style: 'curved', bonusText: '+20% Ortaçağ Sikkesi', coinBonus: 0.20, speedBonus: 0.04, recoilResist: 0.05, streakBonus: 1 },
+      { id: 'sw_03', name: 'Yıldırım Hızı Meç', price: 45, blade: '#38bdf8', hilt: '#0284c7', glow: '#7dd3fc', style: 'slim', bonusText: '+22% Hızlı Savurma', coinBonus: 0.05, speedBonus: 0.22, recoilResist: 0.05, streakBonus: 0 },
+      { id: 'sw_04', name: 'Kaya Kıran Satır', price: 50, blade: '#94a3b8', hilt: '#475569', glow: '#cbd5e1', style: 'cleaver', bonusText: '-25% Geri Tepme', coinBonus: 0.05, speedBonus: 0.02, recoilResist: 0.25, streakBonus: 1 },
+      { id: 'sw_05', name: 'Zümrüt Bilge Kılıcı', price: 70, blade: '#34d399', hilt: '#065f46', glow: '#10b981', style: 'classic', bonusText: '+25% Sikke & +1 Seri', coinBonus: 0.25, speedBonus: 0.08, recoilResist: 0.10, streakBonus: 1 },
+      { id: 'sw_06', name: 'Alevli Çarpım Kılıcı', price: 85, blade: '#fb923c', hilt: '#9a3412', glow: '#f97316', style: 'flame', bonusText: '+25% Hız & +15% Sikke', coinBonus: 0.15, speedBonus: 0.25, recoilResist: 0.10, streakBonus: 1 },
+      { id: 'sw_07', name: 'Bölüm Muhafızı Kılıç', price: 95, blade: '#60a5fa', hilt: '#1e3a8a', glow: '#3b82f6', style: 'broad', bonusText: '-35% Geri Tepme & +15% Sikke', coinBonus: 0.15, speedBonus: 0.08, recoilResist: 0.35, streakBonus: 1 },
+      { id: 'sw_08', name: 'Gümüş Hilal Kılıcı', price: 110, blade: '#e2e8f0', hilt: '#d97706', glow: '#f8fafc', style: 'curved', bonusText: '+30% Ortaçağ Sikkesi', coinBonus: 0.30, speedBonus: 0.14, recoilResist: 0.12, streakBonus: 1 },
+      { id: 'sw_09', name: 'Kızıl Düellocu', price: 125, blade: '#f87171', hilt: '#7f1d1d', glow: '#ef4444', style: 'slim', bonusText: '+32% Hızlı Savurma', coinBonus: 0.12, speedBonus: 0.32, recoilResist: 0.15, streakBonus: 1 },
+      { id: 'sw_10', name: 'Buzul Kristal Kılıç', price: 140, blade: '#67e8f9', hilt: '#155e75', glow: '#22d3ee', style: 'crystal', bonusText: '-40% Geri Tepme & +20% Hız', coinBonus: 0.15, speedBonus: 0.20, recoilResist: 0.40, streakBonus: 1 },
+      { id: 'sw_11', name: 'Altın Tacın Kılıcı', price: 165, blade: '#facc15', hilt: '#92400e', glow: '#fef08a', style: 'broad', bonusText: '+40% Sikke & +2 Seri', coinBonus: 0.40, speedBonus: 0.12, recoilResist: 0.18, streakBonus: 2 },
+      { id: 'sw_12', name: 'Gölge Adım Hançeri', price: 180, blade: '#c084fc', hilt: '#4c1d95', glow: '#a855f7', style: 'slim', bonusText: '+40% Hız & +20% Sikke', coinBonus: 0.20, speedBonus: 0.40, recoilResist: 0.18, streakBonus: 1 },
+      { id: 'sw_13', name: 'Demir Dağ Balta-Kılıç', price: 200, blade: '#64748b', hilt: '#b45309', glow: '#94a3b8', style: 'cleaver', bonusText: '-50% Geri Tepme & +25% Sikke', coinBonus: 0.25, speedBonus: 0.12, recoilResist: 0.50, streakBonus: 2 },
+      { id: 'sw_14', name: 'Gün Batımı Kılıcı', price: 225, blade: '#fb7185', hilt: '#881337', glow: '#f43f5e', style: 'flame', bonusText: '+45% Sikke & +25% Hız', coinBonus: 0.45, speedBonus: 0.25, recoilResist: 0.20, streakBonus: 2 },
+      { id: 'sw_15', name: 'Turkuaz Fırtına', price: 250, blade: '#2dd4bf', hilt: '#115e59', glow: '#14b8a6', style: 'classic', bonusText: '+38% Hız & -35% Geri Tepme', coinBonus: 0.25, speedBonus: 0.38, recoilResist: 0.35, streakBonus: 2 },
+      { id: 'sw_16', name: 'Kraliyet Şövalye Kılıcı', price: 280, blade: '#fde047', hilt: '#1d4ed8', glow: '#facc15', style: 'broad', bonusText: '+50% Sikke & +2 Seri', coinBonus: 0.50, speedBonus: 0.22, recoilResist: 0.30, streakBonus: 2 },
+      { id: 'sw_17', name: 'Ametist Yıldız Kılıcı', price: 310, blade: '#e879f9', hilt: '#701a75', glow: '#d946ef', style: 'crystal', bonusText: '+45% Hız & +35% Sikke', coinBonus: 0.35, speedBonus: 0.45, recoilResist: 0.25, streakBonus: 2 },
+      { id: 'sw_18', name: 'Volkanik Hiddet', price: 345, blade: '#ef4444', hilt: '#d97706', glow: '#f97316', style: 'flame', bonusText: '-55% Geri Tepme & +40% Sikke', coinBonus: 0.40, speedBonus: 0.30, recoilResist: 0.55, streakBonus: 3 },
+      { id: 'sw_19', name: 'Gökyüzü Muhafızı', price: 380, blade: '#93c5fd', hilt: '#1e40af', glow: '#60a5fa', style: 'curved', bonusText: '+50% Hız & +40% Sikke', coinBonus: 0.40, speedBonus: 0.50, recoilResist: 0.35, streakBonus: 3 },
+      { id: 'sw_20', name: 'Hazine Lordu Kılıcı', price: 420, blade: '#fef08a', hilt: '#ca8a04', glow: '#facc15', style: 'classic', bonusText: '+65% Ortaçağ Sikkesi', coinBonus: 0.65, speedBonus: 0.30, recoilResist: 0.35, streakBonus: 3 },
+      { id: 'sw_21', name: 'Elmas Keskinlik', price: 470, blade: '#a5f3fc', hilt: '#0369a1', glow: '#38bdf8', style: 'crystal', bonusText: '+55% Hız & -50% Geri Tepme', coinBonus: 0.45, speedBonus: 0.55, recoilResist: 0.50, streakBonus: 3 },
+      { id: 'sw_22', name: 'Efsanevi Matematik Kılıcı', price: 540, blade: '#fef08a', hilt: '#7c3aed', glow: '#fde047', style: 'flame', bonusText: '+75% Sikke, +55% Hız & -60% Tepme', coinBonus: 0.75, speedBonus: 0.55, recoilResist: 0.60, streakBonus: 4 }
+    ];
+
+    /**
+     * Generates 22 distinct armors with meaningful gameplay bonuses:
+     * - stoneShield: reduces recoil & knockback when hitting a wrong/stone target (0..0.60)
+     * - coinBoost: extra coins per correct answer (0..0.65)
+     * - duelBoost: extra duel/team points & speed synergy
+     */
+    const ARMORS = [
+      { id: 'ar_01', name: 'Deri Çırak Zırhı', price: 0, primary: '#92400e', trim: '#d97706', pauldrons: false, bonusText: 'Hafif & Esnek Başlangıç', stoneShield: 0.05, coinBoost: 0, duelBoost: 0 },
+      { id: 'ar_02', name: 'Bakır Halka Zırh', price: 30, primary: '#b45309', trim: '#fbbf24', pauldrons: true, bonusText: '+10% Taş Tepme Direnci', stoneShield: 0.10, coinBoost: 0.05, duelBoost: 0 },
+      { id: 'ar_03', name: 'Çelik Muhafız Zırhı', price: 45, primary: '#64748b', trim: '#cbd5e1', pauldrons: true, bonusText: '+18% Taş Tepme Direnci', stoneShield: 0.18, coinBoost: 0.05, duelBoost: 1 },
+      { id: 'ar_04', name: 'Tüccar Lonca Yeleği', price: 55, primary: '#0f766e', trim: '#facc15', pauldrons: true, bonusText: '+18% Ortaçağ Sikkesi', stoneShield: 0.08, coinBoost: 0.18, duelBoost: 0 },
+      { id: 'ar_05', name: 'Orman İzci Zırhı', price: 70, primary: '#15803d', trim: '#86efac', pauldrons: true, bonusText: '+20% Direnç & +10% Sikke', stoneShield: 0.20, coinBoost: 0.10, duelBoost: 1 },
+      { id: 'ar_06', name: 'Denizci Mavi Plaka', price: 85, primary: '#1d4ed8', trim: '#93c5fd', pauldrons: true, bonusText: '+22% Direnç & +1 Düello Puanı', stoneShield: 0.22, coinBoost: 0.08, duelBoost: 1 },
+      { id: 'ar_07', name: 'Gümüş Şövalye Zırhı', price: 105, primary: '#cbd5e1', trim: '#475569', pauldrons: true, bonusText: '+28% Taş Tepme Direnci', stoneShield: 0.28, coinBoost: 0.12, duelBoost: 1 },
+      { id: 'ar_08', name: 'Altın İşlemeli Zırh', price: 120, primary: '#eab308', trim: '#fef08a', pauldrons: true, bonusText: '+28% Ortaçağ Sikkesi', stoneShield: 0.15, coinBoost: 0.28, duelBoost: 1 },
+      { id: 'ar_09', name: 'Kızıl Sancak Zırhı', price: 140, primary: '#b91c1c', trim: '#fca5a5', pauldrons: true, bonusText: '+30% Direnç & +2 Düello Puanı', stoneShield: 0.30, coinBoost: 0.12, duelBoost: 2 },
+      { id: 'ar_10', name: 'Zümrüt Vadi Zırhı', price: 160, primary: '#059669', trim: '#fde047', pauldrons: true, bonusText: '+32% Sikke & +18% Direnç', stoneShield: 0.18, coinBoost: 0.32, duelBoost: 1 },
+      { id: 'ar_11', name: 'Buzul Kalbi Zırhı', price: 185, primary: '#0284c7', trim: '#bae6fd', pauldrons: true, bonusText: '+38% Taş Tepme Direnci', stoneShield: 0.38, coinBoost: 0.15, duelBoost: 2 },
+      { id: 'ar_12', name: 'Mor Büyücü Zırhı', price: 210, primary: '#6d28d9', trim: '#e9d5ff', pauldrons: true, bonusText: '+35% Sikke & +2 Düello Puanı', stoneShield: 0.22, coinBoost: 0.35, duelBoost: 2 },
+      { id: 'ar_13', name: 'Demir Kale Zırhı', price: 235, primary: '#334155', trim: '#f59e0b', pauldrons: true, bonusText: '+45% Taş Tepme Direnci', stoneShield: 0.45, coinBoost: 0.18, duelBoost: 2 },
+      { id: 'ar_14', name: 'Güneş Muhafızı Zırhı', price: 265, primary: '#ea580c', trim: '#fde047', pauldrons: true, bonusText: '+42% Sikke & +25% Direnç', stoneShield: 0.25, coinBoost: 0.42, duelBoost: 2 },
+      { id: 'ar_15', name: 'Safir Kral Zırhı', price: 295, primary: '#1e40af', trim: '#38bdf8', pauldrons: true, bonusText: '+42% Direnç & +3 Düello Puanı', stoneShield: 0.42, coinBoost: 0.25, duelBoost: 3 },
+      { id: 'ar_16', name: 'Kraliyet Altın Zırhı', price: 330, primary: '#d97706', trim: '#fef9c3', pauldrons: true, bonusText: '+50% Sikke & +30% Direnç', stoneShield: 0.30, coinBoost: 0.50, duelBoost: 3 },
+      { id: 'ar_17', name: 'Gece Gölgeleri Zırhı', price: '#312e81', priceNum: 365, primary: '#312e81', trim: '#c084fc', pauldrons: true, bonusText: '+48% Direnç & +35% Sikke', stoneShield: 0.48, coinBoost: 0.35, duelBoost: 3 },
+      { id: 'ar_18', name: 'Yakut Ejder Zırhı', price: 400, primary: '#991b1b', trim: '#fbbf24', pauldrons: true, bonusText: '+52% Direnç & +40% Sikke', stoneShield: 0.52, coinBoost: 0.40, duelBoost: 3 },
+      { id: 'ar_19', name: 'İmparatorluk Zırhı', price: 440, primary: '#4338ca', trim: '#fde047', pauldrons: true, bonusText: '+55% Direnç & +45% Sikke', stoneShield: 0.55, coinBoost: 0.45, duelBoost: 4 },
+      { id: 'ar_20', name: 'Hazine Sultanı Zırhı', price: 485, primary: '#b45309', trim: '#67e8f9', pauldrons: true, bonusText: '+65% Ortaçağ Sikkesi', stoneShield: 0.35, coinBoost: 0.65, duelBoost: 4 },
+      { id: 'ar_21', name: 'Kristal Kalkan Zırhı', price: 525, primary: '#0e7490', trim: '#a5f3fc', pauldrons: true, bonusText: '+60% Direnç & +50% Sikke', stoneShield: 0.60, coinBoost: 0.50, duelBoost: 4 },
+      { id: 'ar_22', name: 'Efsanevi Arena Zırhı', price: 580, primary: '#4c1d95', trim: '#fde047', pauldrons: true, bonusText: '+65% Direnç, +70% Sikke & +5 Düello', stoneShield: 0.65, coinBoost: 0.70, duelBoost: 5 }
+    ].map(a => ({ ...a, price: a.priceNum ?? a.price }));
+
+    // --------------------------------------------------------------------------
+    // 3. NON-REPEATING 5TH GRADE MULTIPLICATION & DIVISION QUESTION GENERATOR
+    // --------------------------------------------------------------------------
+    class Grade5MathGenerator {
+      constructor() {
+        this.askedSignatures = new Set();
+        this.questionCount = 0;
+      }
+
+      randomInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      /**
+       * Generates a unique, easier 5th-grade multiplication or exact division question.
+       * Uses a Set of question signatures so exact questions never repeat.
+       */
+      nextQuestion() {
+        let candidate = null;
+        let attempts = 0;
+
+        while (attempts < 400) {
+          attempts++;
+          const isMul = Math.random() < 0.52;
+
+          if (isMul) {
+            // Slightly tougher 5th-grade multiplication (e.g., 20 x 4, 18 x 6, 24 x 7, 15 x 12)
+            const pattern = this.randomInt(1, 4);
+            let a, b;
+            if (pattern === 1) {
+              a = this.randomInt(12, 32);
+              b = this.randomInt(3, 9);
+            } else if (pattern === 2) {
+              a = this.randomInt(10, 28) * (Math.random() < 0.45 ? 1 : 1);
+              b = this.randomInt(4, 12);
+            } else if (pattern === 3) {
+              a = this.randomInt(14, 25);
+              b = this.randomInt(10, 16);
+            } else {
+              a = this.randomInt(12, 45);
+              b = this.randomInt(2, 8);
+            }
+
+            const ans = a * b;
+            const sig = `MUL:${a}x${b}`;
+            if (!this.askedSignatures.has(sig)) {
+              this.askedSignatures.add(sig);
+              candidate = {
+                type: 'mul',
+                topicLabel: '5. Sınıf Çarpma',
+                display: `${a} × ${b} = ?`,
+                answer: ans,
+                signature: sig
+              };
+              break;
+            }
+          } else {
+            // Slightly tougher 5th-grade exact division with 2-digit/3-digit dividends
+            const pattern = this.randomInt(1, 3);
+            let divisor, quotient;
+            if (pattern === 1) {
+              divisor = this.randomInt(4, 12);
+              quotient = this.randomInt(12, 32);
+            } else if (pattern === 2) {
+              divisor = this.randomInt(5, 15);
+              quotient = this.randomInt(10, 24);
+            } else {
+              divisor = this.randomInt(3, 12);
+              quotient = this.randomInt(16, 42);
+            }
+
+            const dividend = divisor * quotient;
+            const sig = `DIV:${dividend}/${divisor}`;
+            if (!this.askedSignatures.has(sig)) {
+              this.askedSignatures.add(sig);
+              candidate = {
+                type: 'div',
+                topicLabel: '5. Sınıf Bölme',
+                display: `${dividend} ÷ ${divisor} = ?`,
+                answer: quotient,
+                signature: sig
+              };
+              break;
+            }
+          }
+        }
+
+        // Fallback dynamic guarantee if an extreme number of questions were asked
+        if (!candidate) {
+          this.askedSignatures.clear();
+          const a = this.randomInt(14, 26);
+          const b = this.randomInt(4, 10);
+          candidate = {
+            type: 'mul',
+            topicLabel: '5. Sınıf Çarpma',
+            display: `${a} × ${b} = ?`,
+            answer: a * b,
+            signature: `FALLBACK:${a}x${b}:${Date.now()}`
+          };
+        }
+
+        // Build slightly closer wrong answer so choices feel more challenging
+        const offsets = [-12, -10, -8, -6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 8, 10, 12];
+        const shuffledOffsets = [...offsets].sort(() => Math.random() - 0.5);
+        let wrong = candidate.answer;
+
+        for (const off of shuffledOffsets) {
+          const alt = candidate.answer + off;
+          if (alt > 0 && alt !== candidate.answer) {
+            wrong = alt;
+            break;
+          }
+        }
+
+        if (wrong === candidate.answer || wrong <= 0) {
+          wrong = candidate.answer > 4 ? candidate.answer - 2 : candidate.answer + 3;
+        }
+
+        this.questionCount++;
+        const correctOnLeft = Math.random() < 0.5;
+        const leftValue = correctOnLeft ? candidate.answer : wrong;
+        const rightValue = correctOnLeft ? wrong : candidate.answer;
+
+        return {
+          ...candidate,
+          number: this.questionCount,
+          leftValue,
+          rightValue,
+          correctSide: leftValue === candidate.answer ? 'left' : 'right'
+        };
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 4. APPLICATION STATE & PERSISTENCE
+    // --------------------------------------------------------------------------
+    const state = {
+      mode: 'solo', // 'solo' | 'duel1v1' | 'team'
+      roomCode: '#TR5-842',
+      coins: 120,
+      streak: 0,
+      bestStreak: 0,
+      correctCount: 0,
+      wrongCount: 0,
+      myPts: 0,
+      oppPts: 0,
+      skinId: 'warm',
+      hairColorId: 'chestnut',
+      hairStyleId: 'round_crop',
+      swordId: 'sw_01',
+      armorId: 'ar_01',
+      unlockedSwords: new Set(['sw_01']),
+      unlockedArmors: new Set(['ar_01']),
+      currentQuestion: null,
+      inputLocked: false,
+      opponentTimer: 0
+    };
+
+    const mathGen = new Grade5MathGenerator();
+
+    function getEquippedSword() {
+      return SWORDS.find(s => s.id === state.swordId) || SWORDS[0];
+    }
+
+    function getEquippedArmor() {
+      return ARMORS.find(a => a.id === state.armorId) || ARMORS[0];
+    }
+
+    function getSkinTone() {
+      return SKIN_TONES.find(s => s.id === state.skinId) || SKIN_TONES[1];
+    }
+
+    function getHairColor() {
+      return HAIR_COLORS.find(h => h.id === state.hairColorId) || HAIR_COLORS[0];
+    }
+
+    // --------------------------------------------------------------------------
+    // 5. UI HELPERS (Toast notifications & Floating popups — NO alert/confirm)
+    // --------------------------------------------------------------------------
+    function showToast(message, tone = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900/90 text-white border-white/15',
+        success: 'bg-emerald-900/95 text-emerald-100 border-emerald-400/35',
+        warning: 'bg-amber-900/95 text-amber-100 border-amber-400/35',
+        danger: 'bg-rose-950/95 text-rose-100 border-rose-400/35'
+      };
+      el.className = `popup-anim border rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-semibold shadow-2xl ${colors[tone] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 1250);
+    }
+
+    function spawnScreenPopup(text, xRatio, yRatio, colorClass = 'text-amber-300') {
+      const layer = document.getElementById('popup-layer');
+      const el = document.createElement('div');
+      el.className = `popup-anim fixed font-display font-bold text-xl sm:text-2xl drop-shadow-[0_3px_8px_rgba(0,0,0,0.75)] ${colorClass}`;
+      el.style.left = `${Math.max(12, Math.min(88, xRatio * 100))}%`;
+      el.style.top = `${Math.max(18, Math.min(78, yRatio * 100))}%`;
+      el.textContent = text;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 1150);
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-coins').textContent = Math.floor(state.coins);
+      document.getElementById('custom-coins').textContent = Math.floor(state.coins);
+      document.getElementById('hud-streak').textContent = state.streak;
+      document.getElementById('hud-correct').textContent = state.correctCount;
+      document.getElementById('hud-wrong').textContent = state.wrongCount;
+
+      const modeNames = {
+        solo: 'Solo Antrenman',
+        duel1v1: '1v1 Düello',
+        team: 'Takımlı Düello (2v2)'
+      };
+      document.getElementById('hud-mode-label').textContent = modeNames[state.mode] || 'Solo Antrenman';
+
+      const duelBox = document.getElementById('hud-duel-status');
+      if (state.mode === 'solo') {
+        duelBox.classList.add('hidden');
+        duelBox.classList.remove('flex');
+      } else {
+        duelBox.classList.remove('hidden');
+        duelBox.classList.add('flex');
+        document.getElementById('hud-my-pts').textContent = state.myPts;
+        document.getElementById('hud-opp-pts').textContent = state.oppPts;
+      }
+
+      if (state.currentQuestion) {
+        const q = state.currentQuestion;
+        document.getElementById('q-topic-badge').textContent = q.topicLabel;
+        document.getElementById('q-unique-counter').textContent = `Soru #${q.number} • Tekrar Etmez`;
+        document.getElementById('question-text').textContent = q.display;
+        document.getElementById('target-left-val').textContent = q.leftValue;
+        document.getElementById('target-right-val').textContent = q.rightValue;
+      }
+
+      // Update active bonus summary inside customizer
+      const sw = getEquippedSword();
+      const ar = getEquippedArmor();
+      const totalCoinPct = Math.round((sw.coinBonus + ar.coinBoost) * 100);
+      const totalSpeedPct = Math.round(sw.speedBonus * 100);
+      const totalRecoilResistPct = Math.min(85, Math.round((1 - (1 - sw.recoilResist) * (1 - ar.stoneShield)) * 100));
+
+      document.getElementById('active-bonuses-summary').innerHTML = `
+        <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-bold">¤ +${totalCoinPct}% Sikke</span>
+        <span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 font-bold">⚡ +${totalSpeedPct}% Savurma Hızı</span>
+        <span class="px-2.5 py-1 rounded-full bg-stone-200 text-stone-800 font-bold">🪨 -${totalRecoilResistPct}% Geri Tepme</span>
+      `;
+    }
+
+    // --------------------------------------------------------------------------
+    // 6. THREE.JS 3D ARENA, KNIGHT RIG, SWORD HELD ALOFT & TRAINING DUMMIES
+    // --------------------------------------------------------------------------
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#7dd3fc');
+    scene.fog = new THREE.FogExp2('#bae6fd', 0.011);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 180);
+    // Action over-shoulder / dynamic arena camera so player sees their raised sword on the right & both dummies ahead
+    const baseCamPos = new THREE.Vector3(0, 4.4, 11.2);
+    const baseCamLook = new THREE.Vector3(0, 2.1, -3.5);
+    camera.position.copy(baseCamPos);
+    camera.lookAt(baseCamLook);
+
+    // Lighting setup (bright, cheerful, high-FPS daylight arena)
+    const hemiLight = new THREE.HemisphereLight('#ffffff', '#475569', 0.95);
+    hemiLight.position.set(0, 30, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight('#fffbeb', 1.25);
+    dirLight.position.set(12, 22, 14);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 65;
+    const d = 18;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight('#38bdf8', 0.45);
+    rimLight.position.set(-14, 10, -12);
+    scene.add(rimLight);
+
+    // Build spacious medieval arena floor, stone ring, pillars & distant hills
+    const arenaGroup = new THREE.Group();
+    scene.add(arenaGroup);
+
+    // Outer ground
+    const groundGeo = new THREE.CircleGeometry(75, 40);
+    const groundMat = new THREE.MeshStandardMaterial({ color: '#4ade80', roughness: 0.9, metalness: 0.05 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.08;
+    ground.receiveShadow = true;
+    arenaGroup.add(ground);
+
+    // Arena sand/stone platform
+    const platGeo = new THREE.CylinderGeometry(13.5, 14.2, 0.22, 36);
+    const platMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.78, metalness: 0.08 });
+    const plat = new THREE.Mesh(platGeo, platMat);
+    plat.position.y = -0.05;
+    plat.receiveShadow = true;
+    arenaGroup.add(plat);
+
+    // Inner combat mat ring
+    const ringGeo = new THREE.RingGeometry(4.2, 12.2, 36);
+    const ringMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.85, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.07;
+    ring.receiveShadow = true;
+    arenaGroup.add(ring);
+
+    // Decorative arena pillars around perimeter
+    const pillarPositions = [
+      [-11, -6], [11, -6], [-12.5, 2], [12.5, 2], [-9, 9.5], [9, 9.5]
+    ];
+    const stonePillarMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.85 });
+    const capMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.5, metalness: 0.3 });
+
+    pillarPositions.forEach(([px, pz]) => {
+      const pGroup = new THREE.Group();
+      const col = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.8, 1.1), stonePillarMat);
+      col.position.y = 1.9;
+      col.castShadow = true;
+      col.receiveShadow = true;
+      pGroup.add(col);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.45, 1.45), capMat);
+      cap.position.y = 3.95;
+      cap.castShadow = true;
+      pGroup.add(cap);
+
+      pGroup.position.set(px, 0, pz);
+      arenaGroup.add(pGroup);
+    });
+
+    // Helper to create crisp canvas number sign textures for each dummy's shield/chest board
+    function createNumberTexture(value, accentHex = '#0284c7', isStone = false) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 160;
+      const g = c.getContext('2d');
+
+      g.fillStyle = isStone ? '#57534e' : '#0f172a';
+      g.beginPath();
+      g.roundRect(10, 10, 236, 140, 26);
+      g.fill();
+
+      g.lineWidth = 8;
+      g.strokeStyle = isStone ? '#a8a29e' : accentHex;
+      g.stroke();
+
+      g.fillStyle = isStone ? '#e7e5e4' : '#ffffff';
+      g.font = 'bold 64px Fredoka, Inter, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(value), 128, 84);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // --------------------------------------------------------------------------
+    // PLAYER KNIGHT RIG (Blocky limbs/torso/hands, rounded head & hair, armor, sword aloft on right)
+    // --------------------------------------------------------------------------
+    const playerRoot = new THREE.Group();
+    playerRoot.position.set(0, 0, 6.2);
+    scene.add(playerRoot);
+
+    const playerBodyPivot = new THREE.Group();
+    playerRoot.add(playerBodyPivot);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: getSkinTone().hex, roughness: 0.65 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: getHairColor().hex, roughness: 0.6 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: getEquippedArmor().primary, roughness: 0.42, metalness: 0.35 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: getEquippedArmor().trim, roughness: 0.35, metalness: 0.55 });
+
+    // Torso (blocky)
+    const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.35, 0.65), armorMat);
+    torsoMesh.position.y = 1.65;
+    torsoMesh.castShadow = true;
+    playerBodyPivot.add(torsoMesh);
+
+    // Chest trim belt
+    const beltMesh = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.24, 0.72), trimMat);
+    beltMesh.position.y = 1.15;
+    beltMesh.castShadow = true;
+    playerBodyPivot.add(beltMesh);
+
+    // Shoulder pauldrons
+    const leftPauldron = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.74), trimMat);
+    leftPauldron.position.set(-0.82, 2.22, 0);
+    leftPauldron.castShadow = true;
+    playerBodyPivot.add(leftPauldron);
+
+    const rightPauldron = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.74), trimMat);
+    rightPauldron.position.set(0.82, 2.22, 0);
+    rightPauldron.castShadow = true;
+    playerBodyPivot.add(rightPauldron);
+
+    // Legs (blocky)
+    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.98, 0.46), armorMat);
+    leftLeg.position.set(-0.3, 0.49, 0);
+    leftLeg.castShadow = true;
+    playerBodyPivot.add(leftLeg);
+
+    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.98, 0.46), armorMat);
+    rightLeg.position.set(0.3, 0.49, 0);
+    rightLeg.castShadow = true;
+    playerBodyPivot.add(rightLeg);
+
+    // Rounded Head + Eyes + Hair Group
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 2.75, 0);
+    playerBodyPivot.add(headGroup);
+
+    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.54, 20, 16), skinMat);
+    headMesh.scale.set(1.02, 1.06, 1.0);
+    headMesh.castShadow = true;
+    headGroup.add(headMesh);
+
+    // Friendly expressive eyes facing toward arena (-Z)
+    const eyeMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.2 });
+    const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.08), eyeMat);
+    leftEye.position.set(-0.18, 0.04, -0.5);
+    headGroup.add(leftEye);
+
+    const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.08), eyeMat);
+    rightEye.position.set(0.18, 0.04, -0.5);
+    headGroup.add(rightEye);
+
+    // Hair style container (rebuilt when hair style changes)
+    const hairContainer = new THREE.Group();
+    headGroup.add(hairContainer);
+
+    function rebuildHairStyle() {
+      while (hairContainer.children.length > 0) {
+        hairContainer.remove(hairContainer.children[0]);
+      }
+      const styleId = state.hairStyleId;
+      if (styleId === 'round_crop') {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.57, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+        cap.position.set(0, 0.05, 0.03);
+        cap.rotation.x = -0.15;
+        cap.castShadow = true;
+        hairContainer.add(cap);
+      } else if (styleId === 'spiky_crest') {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
+        cap.position.set(0, 0.05, 0.04);
+        hairContainer.add(cap);
+        for (let i = -1; i <= 1; i++) {
+          const spike = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 6), hairMat);
+          spike.position.set(i * 0.22, 0.62, 0.02);
+          spike.rotation.z = -i * 0.22;
+          spike.castShadow = true;
+          hairContainer.add(spike);
+        }
+      } else if (styleId === 'royal_plume') {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
+        cap.position.set(0, 0.05, 0.04);
+        hairContainer.add(cap);
+        const plume = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.85), trimMat);
+        plume.position.set(0, 0.62, 0.22);
+        plume.rotation.x = 0.28;
+        plume.castShadow = true;
+        hairContainer.add(plume);
+      } else if (styleId === 'twin_buns') {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
+        cap.position.set(0, 0.05, 0.04);
+        hairContainer.add(cap);
+        [-0.54, 0.54].forEach(bx => {
+          const bun = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), hairMat);
+          bun.position.set(bx, 0.36, 0.08);
+          bun.castShadow = true;
+          hairContainer.add(bun);
+        });
+      }
+    }
+    rebuildHairStyle();
+
+    // Left Arm (blocky arm + hand)
+    const leftArmPivot = new THREE.Group();
+    leftArmPivot.position.set(-0.82, 2.08, 0);
+    playerBodyPivot.add(leftArmPivot);
+
+    const leftArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.88, 0.36), armorMat);
+    leftArmMesh.position.y = -0.38;
+    leftArmMesh.castShadow = true;
+    leftArmPivot.add(leftArmMesh);
+
+    const leftHandMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.32), skinMat);
+    leftHandMesh.position.y = -0.86;
+    leftHandMesh.castShadow = true;
+    leftArmPivot.add(leftHandMesh);
+
+    // Right Arm & Sword Held Aloft on the Right Side
+    const rightArmPivot = new THREE.Group();
+    rightArmPivot.position.set(0.84, 2.12, -0.1);
+    // Raised aloft by default ("elimizde kılıç yukarda")
+    rightArmPivot.rotation.set(-2.35, 0.15, -0.22);
+    playerBodyPivot.add(rightArmPivot);
+
+    const rightArmMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.88, 0.36), armorMat);
+    rightArmMesh.position.y = -0.38;
+    rightArmMesh.castShadow = true;
+    rightArmPivot.add(rightArmMesh);
+
+    const rightHandMesh = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), skinMat);
+    rightHandMesh.position.y = -0.86;
+    rightHandMesh.castShadow = true;
+    rightArmPivot.add(rightHandMesh);
+
+    // Sword Group attached at right hand
+    const swordGroup = new THREE.Group();
+    swordGroup.position.set(0, -0.92, -0.12);
+    swordGroup.rotation.x = Math.PI * 0.5;
+    rightArmPivot.add(swordGroup);
+
+    const bladeMat = new THREE.MeshStandardMaterial({
+      color: getEquippedSword().blade,
+      roughness: 0.25,
+      metalness: 0.75,
+      emissive: getEquippedSword().glow || '#000000',
+      emissiveIntensity: 0.25
+    });
+    const hiltMat = new THREE.MeshStandardMaterial({
+      color: getEquippedSword().hilt,
+      roughness: 0.5,
+      metalness: 0.4
+    });
+
+    function rebuildSwordMesh() {
+      while (swordGroup.children.length > 0) {
+        swordGroup.remove(swordGroup.children[0]);
+      }
+      const sw = getEquippedSword();
+      bladeMat.color.set(sw.blade);
+      bladeMat.emissive.set(sw.glow || '#000000');
+      bladeMat.emissiveIntensity = sw.glow ? 0.32 : 0.0;
+      hiltMat.color.set(sw.hilt);
+
+      // Grip
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.48, 8), hiltMat);
+      grip.position.y = -0.18;
+      grip.castShadow = true;
+      swordGroup.add(grip);
+
+      // Crossguard
+      const guardWidth = sw.style === 'cleaver' ? 0.56 : 0.68;
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(guardWidth, 0.14, 0.2), hiltMat);
+      guard.position.y = 0.08;
+      guard.castShadow = true;
+      swordGroup.add(guard);
+
+      // Blade shape variation
+      let bladeMesh;
+      if (sw.style === 'cleaver') {
+        bladeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.65, 0.08), bladeMat);
+        bladeMesh.position.set(0.05, 0.95, 0);
+      } else if (sw.style === 'slim') {
+        bladeMesh = new THREE.Mesh(new THREE.ConeGeometry(0.13, 1.85, 4), bladeMat);
+        bladeMesh.position.y = 1.05;
+      } else if (sw.style === 'crystal') {
+        bladeMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), bladeMat);
+        bladeMesh.scale.set(0.75, 3.6, 0.35);
+        bladeMesh.position.y = 1.02;
+      } else {
+        bladeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.72, 0.07), bladeMat);
+        bladeMesh.position.y = 1.0;
+      }
+      bladeMesh.castShadow = true;
+      swordGroup.add(bladeMesh);
+
+      // Blade tip
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 4), bladeMat);
+      tip.position.set(sw.style === 'cleaver' ? 0.05 : 0, 1.98, 0);
+      tip.castShadow = true;
+      swordGroup.add(tip);
+    }
+    rebuildSwordMesh();
+
+    function applyAppearanceToRig() {
+      const sk = getSkinTone();
+      const hc = getHairColor();
+      const ar = getEquippedArmor();
+
+      skinMat.color.set(sk.hex);
+      hairMat.color.set(hc.hex);
+      armorMat.color.set(ar.primary);
+      trimMat.color.set(ar.trim);
+
+      const scaleP = ar.pauldrons ? 1.08 : 0.85;
+      leftPauldron.scale.setScalar(scaleP);
+      rightPauldron.scale.setScalar(scaleP);
+
+      rebuildHairStyle();
+      rebuildSwordMesh();
+    }
+
+    // --------------------------------------------------------------------------
+    // TRAINING DUMMIES (Left & Right duel targets with numbered shields)
+    // --------------------------------------------------------------------------
+    function createTrainingDummy(side, xPos, zPos, accentHex) {
+      const root = new THREE.Group();
+      root.position.set(xPos, 0, zPos);
+      root.userData = { side, baseX: xPos, baseZ: zPos };
+
+      const pivot = new THREE.Group();
+      root.add(pivot);
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.72, metalness: 0.05 });
+      const postMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.8 });
+      const baseMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.75 });
+      const signMat = new THREE.MeshStandardMaterial({
+        map: createNumberTexture('0', accentHex, false),
+        roughness: 0.4
+      });
+
+      // Base stand
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 0.24, 16), baseMat);
+      base.position.y = 0.12;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      pivot.add(base);
+
+      // Center post
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 2.2, 12), postMat);
+      post.position.y = 1.2;
+      post.castShadow = true;
+      pivot.add(post);
+
+      // Dummy torso
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.4, 0.65), woodMat);
+      body.position.y = 1.85;
+      body.castShadow = true;
+      pivot.add(body);
+
+      // Dummy rounded head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 12), woodMat);
+      head.position.y = 2.95;
+      head.castShadow = true;
+      pivot.add(head);
+
+      // Crossbar arms
+      const arms = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.28, 0.28), postMat);
+      arms.position.y = 2.15;
+      arms.castShadow = true;
+      pivot.add(arms);
+
+      // Front numbered target shield/board facing player (+Z)
+      const board = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.18, 0.18), signMat);
+      board.position.set(0, 1.88, 0.44);
+      board.castShadow = true;
+      pivot.add(board);
+
+      // Tag all child meshes with side so raycasting hits the whole dummy cleanly
+      root.traverse(obj => {
+        if (obj.isMesh) {
+          obj.userData.dummySide = side;
+        }
+      });
+
+      scene.add(root);
+
+      return {
+        side,
+        accentHex,
+        baseX: xPos,
+        baseZ: zPos,
+        root,
+        pivot,
+        woodMat,
+        postMat,
+        baseMat,
+        signMat,
+        state: 'idle', // 'idle' | 'split' | 'stone'
+        animTimer: 0,
+        setValue(val) {
+          this.state = 'idle';
+          this.animTimer = 0;
+          this.root.position.set(xPos, 0, zPos);
+          this.pivot.rotation.set(0, 0, 0);
+          this.pivot.scale.set(1, 1, 1);
+          this.woodMat.color.set('#d97706');
+          this.woodMat.roughness = 0.72;
+          this.postMat.color.set('#78350f');
+          this.baseMat.color.set('#475569');
+          this.signMat.map = createNumberTexture(val, accentHex, false);
+          this.signMat.needsUpdate = true;
+        },
+        triggerCorrectSplit() {
+          this.state = 'split';
+          this.animTimer = 0;
+        },
+        triggerStonePetrify(val) {
+          this.state = 'stone';
+          this.animTimer = 0;
+          // Turn dummy into heavy stone ("taş oluyor")
+          this.woodMat.color.set('#78716c');
+          this.woodMat.roughness = 0.95;
+          this.postMat.color.set('#57534e');
+          this.baseMat.color.set('#44403c');
+          this.signMat.map = createNumberTexture(val, '#a8a29e', true);
+          this.signMat.needsUpdate = true;
+        }
+      };
+    }
+
+    const leftDummy = createTrainingDummy('left', -2.75, -2.2, '#0284c7');
+    const rightDummy = createTrainingDummy('right', 2.75, -2.2, '#d97706');
+
+    // Optional rival/ally miniature knight for Duel / Team modes
+    const rivalKnight = new THREE.Group();
+    const rivalBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 1.15, 0.55),
+      new THREE.MeshStandardMaterial({ color: '#e11d48', roughness: 0.45, metalness: 0.3 })
+    );
+    rivalBody.position.y = 1.25;
+    rivalBody.castShadow = true;
+    rivalKnight.add(rivalBody);
+
+    const rivalHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 14, 12),
+      new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.5 })
+    );
+    rivalHead.position.y = 2.12;
+    rivalHead.castShadow = true;
+    rivalKnight.add(rivalHead);
+
+    rivalKnight.position.set(0, 0, -5.6);
+    rivalKnight.visible = false;
+    scene.add(rivalKnight);
+
+    // Particle burst pool for crisp 60fps effects
+    const particles = [];
+    const pGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+
+    function spawnBurst(originVec, hexColor, count = 18, speedScale = 1) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshStandardMaterial({ color: hexColor, roughness: 0.5 });
+        const mesh = new THREE.Mesh(pGeo, mat);
+        mesh.position.copy(originVec);
+        mesh.position.x += (Math.random() - 0.5) * 0.8;
+        mesh.position.y += (Math.random() - 0.5) * 0.8;
+        mesh.position.z += (Math.random() - 0.5) * 0.8;
+
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 9 * speedScale,
+          (Math.random() * 6 + 2.5) * speedScale,
+          (Math.random() - 0.5) * 9 * speedScale
+        );
+        scene.add(mesh);
+        particles.push({ mesh, vel, life: 0.65 + Math.random() * 0.35, maxLife: 1.0 });
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 7. COMBAT & QUESTION FLOW (Correct Split vs Wrong Stone + Sword Recoil)
+    // --------------------------------------------------------------------------
+    const combatAnim = {
+      swinging: false,
+      swingTime: 0,
+      swingDuration: 0.28,
+      targetSide: 'right',
+      recoiling: false,
+      recoilTime: 0,
+      recoilDuration: 0.38,
+      recoilStrength: 1.0,
+      cameraShake: 0
+    };
+
+    function loadNextQuestion() {
+      const q = mathGen.nextQuestion();
+      state.currentQuestion = q;
+      state.inputLocked = false;
+      state.opponentTimer = 3.2 + Math.random() * 2.8;
+
+      leftDummy.setValue(q.leftValue);
+      rightDummy.setValue(q.rightValue);
+      updateHUD();
+    }
+
+    function strikeSide(side) {
+      if (state.inputLocked || !state.currentQuestion) return;
+      sound.ensureContext();
+
+      const sw = getEquippedSword();
+      const ar = getEquippedArmor();
+
+      // Speed bonus shortens swing duration
+      const speedMult = Math.max(0.45, 1 - sw.speedBonus);
+      combatAnim.swinging = true;
+      combatAnim.swingTime = 0;
+      combatAnim.swingDuration = 0.26 * speedMult;
+      combatAnim.targetSide = side;
+
+      sound.playSlash();
+
+      const q = state.currentQuestion;
+      const isCorrect = q.correctSide === side;
+      const dummy = side === 'left' ? leftDummy : rightDummy;
+      const chosenVal = side === 'left' ? q.leftValue : q.rightValue;
+      const screenX = side === 'left' ? 0.34 : 0.66;
+
+      if (isCorrect) {
+        state.inputLocked = true;
+        state.streak += 1;
+        state.bestStreak = Math.max(state.bestStreak, state.streak);
+        state.correctCount += 1;
+
+        if (state.mode === 'duel1v1') {
+          state.myPts += 10 + ar.duelBoost;
+        } else if (state.mode === 'team') {
+          state.myPts += 15 + ar.duelBoost;
+        }
+
+        // Medium/intermediate medieval coin reward per correct answer
+        const baseCoin = 12;
+        const streakBonus = Math.min(18, state.streak * 2) + sw.streakBonus + ar.duelBoost;
+        const mult = 1 + sw.coinBonus + ar.coinBoost;
+        const earned = Math.max(8, Math.round((baseCoin + streakBonus) * mult));
+        state.coins += earned;
+
+        dummy.triggerCorrectSplit();
+        spawnBurst(dummy.root.position.clone().add(new THREE.Vector3(0, 1.9, 0.3)), '#fbbf24', 22, 1.15);
+        spawnBurst(dummy.root.position.clone().add(new THREE.Vector3(0, 1.9, 0.3)), '#38bdf8', 12, 0.95);
+
+        sound.playCorrectSplit();
+        sound.playCoinClink();
+
+        spawnScreenPopup(`+${earned} Sikke ¤`, screenX, 0.42, 'text-amber-300');
+        if (state.streak > 1) {
+          spawnScreenPopup(`${state.streak}x Seri!`, screenX, 0.33, 'text-emerald-300');
+        }
+
+        updateHUD();
+
+        setTimeout(() => {
+          loadNextQuestion();
+        }, 680);
+      } else {
+        // Wrong answer: dummy turns into stone ("taş oluyor") & sword/player recoils ("kılıcımız ile geri tepiyoruz")
+        state.wrongCount += 1;
+        state.streak = 0;
+
+        if (state.mode === 'duel1v1') {
+          state.oppPts += 5;
+        } else if (state.mode === 'team') {
+          state.oppPts += 8;
+        }
+
+        const effectiveResist = Math.min(0.85, 1 - (1 - sw.recoilResist) * (1 - ar.stoneShield));
+        const recoilScale = Math.max(0.28, 1.15 - effectiveResist);
+
+        combatAnim.recoiling = true;
+        combatAnim.recoilTime = 0;
+        combatAnim.recoilDuration = 0.36;
+        combatAnim.recoilStrength = recoilScale;
+        combatAnim.cameraShake = 0.42 * recoilScale;
+
+        dummy.triggerStonePetrify(chosenVal);
+        spawnBurst(dummy.root.position.clone().add(new THREE.Vector3(0, 1.9, 0.3)), '#a8a29e', 20, 0.85);
+        sound.playStoneAndRecoil();
+
+        spawnScreenPopup('TAŞ OLDU & GERİ TEPME!', screenX, 0.44, 'text-rose-300');
+        updateHUD();
+
+        // Brief cooldown so recoil is felt clearly, then allow another strike or next question
+        state.inputLocked = true;
+        setTimeout(() => {
+          state.inputLocked = false;
+          // If the player petrified one side, refresh question after a short beat so gameplay stays smooth
+          if (dummy.state === 'stone') {
+            loadNextQuestion();
+          }
+        }, 720);
+      }
+    }
+
+    // --------------------------------------------------------------------------
+    // 8. CUSTOMIZER UI RENDERING & PURCHASE/EQUIP LOGIC
+    // --------------------------------------------------------------------------
+    function renderCustomizerUI() {
+      // Skin tones
+      const skinBox = document.getElementById('skin-palette');
+      skinBox.innerHTML = '';
+      SKIN_TONES.forEach(sk => {
+        const active = sk.id === state.skinId;
+        const btn = document.createElement('button');
+        btn.className = `btn-game flex items-center gap-2 px-3 py-2 rounded-2xl border-2 text-xs font-bold ${
+          active ? 'border-indigo-600 bg-indigo-50 text-indigo-950' : 'border-slate-200 bg-white text-slate-700'
+        }`;
+        btn.innerHTML = `<span class="w-5 h-5 rounded-full border border-black/20" style="background:${sk.hex}"></span><span>${sk.name}</span>`;
+        btn.onclick = () => {
+          state.skinId = sk.id;
+          applyAppearanceToRig();
+          renderCustomizerUI();
+          sound.playSlash();
+        };
+        skinBox.appendChild(btn);
+      });
+
+      // Hair colors
+      const hairColBox = document.getElementById('hair-color-palette');
+      hairColBox.innerHTML = '';
+      HAIR_COLORS.forEach(hc => {
+        const active = hc.id === state.hairColorId;
+        const btn = document.createElement('button');
+        btn.className = `btn-game flex items-center gap-2 px-3 py-2 rounded-2xl border-2 text-xs font-bold ${
+          active ? 'border-indigo-600 bg-indigo-50 text-indigo-950' : 'border-slate-200 bg-white text-slate-700'
+        }`;
+        btn.innerHTML = `<span class="w-5 h-5 rounded-full border border-black/20" style="background:${hc.hex}"></span><span>${hc.name}</span>`;
+        btn.onclick = () => {
+          state.hairColorId = hc.id;
+          applyAppearanceToRig();
+          renderCustomizerUI();
+          sound.playSlash();
+        };
+        hairColBox.appendChild(btn);
+      });
+
+      // Hair styles
+      const hairStyleBox = document.getElementById('hair-style-list');
+      hairStyleBox.innerHTML = '';
+      HAIR_STYLES.forEach(hs => {
+        const active = hs.id === state.hairStyleId;
+        const btn = document.createElement('button');
+        btn.className = `btn-game p-3 rounded-2xl border-2 text-left flex items-center gap-2.5 ${
+          active ? 'border-indigo-600 bg-indigo-50 text-indigo-950' : 'border-slate-200 bg-white text-slate-700'
+        }`;
+        btn.innerHTML = `<span class="text-lg font-bold">${hs.icon}</span><span class="text-xs font-bold">${hs.name}</span>`;
+        btn.onclick = () => {
+          state.hairStyleId = hs.id;
+          applyAppearanceToRig();
+          renderCustomizerUI();
+          sound.playSlash();
+        };
+        hairStyleBox.appendChild(btn);
+      });
+
+      // Swords grid (22 swords)
+      const swordsGrid = document.getElementById('swords-grid');
+      swordsGrid.innerHTML = '';
+      SWORDS.forEach((sw, idx) => {
+        const unlocked = state.unlockedSwords.has(sw.id);
+        const equipped = state.swordId === sw.id;
+        const canAfford = state.coins >= sw.price;
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3.5 border-2 flex flex-col justify-between gap-2.5 transition ${
+          equipped
+            ? 'border-indigo-600 bg-indigo-50/80'
+            : unlocked
+            ? 'border-slate-200 bg-white'
+            : 'border-slate-200/80 bg-white/80'
+        }`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-400">#${idx + 1}</span>
+              <span class="w-5 h-5 rounded-full border border-black/15 shadow-sm" style="background:linear-gradient(135deg, ${sw.blade}, ${sw.hilt})"></span>
+            </div>
+            <div class="font-display font-bold text-sm text-slate-900 mt-1">${sw.name}</div>
+            <div class="text-xs font-semibold text-indigo-700 mt-1">${sw.bonusText}</div>
+          </div>
+          <button class="btn-game w-full py-2 px-3 rounded-xl text-xs font-bold ${
+            equipped
+              ? 'bg-emerald-600 text-white cursor-default'
+              : unlocked
+              ? 'bg-slate-800 hover:bg-slate-900 text-white'
+              : canAfford
+              ? 'bg-amber-500 hover:bg-amber-600 text-slate-950'
+              : 'bg-slate-200 text-slate-500'
+          }">
+            ${
+              equipped
+                ? '✓ Kuşanıldı'
+                : unlocked
+                ? 'Kuşan'
+                : `¤ ${sw.price} Sikke ile Aç`
+            }
+          </button>
+        `;
+
+        const actionBtn = card.querySelector('button');
+        actionBtn.onclick = () => {
+          if (equipped) return;
+          if (unlocked) {
+            state.swordId = sw.id;
+            applyAppearanceToRig();
+            updateHUD();
+            renderCustomizerUI();
+            sound.playSlash();
+            showToast(`${sw.name} kuşanıldı!`, 'info');
+          } else if (state.coins >= sw.price) {
+            state.coins -= sw.price;
+            state.unlockedSwords.add(sw.id);
+            state.swordId = sw.id;
+            applyAppearanceToRig();
+            updateHUD();
+            renderCustomizerUI();
+            sound.playUnlock();
+            showToast(`${sw.name} açıldı ve kuşanıldı!`, 'success');
+          } else {
+            showToast(`Bu kılıç için ${sw.price} sikke gerekli. Soru çözerek sikke kazan!`, 'warning');
+          }
+        };
+
+        swordsGrid.appendChild(card);
+      });
+
+      // Armors grid (22 armors)
+      const armorsGrid = document.getElementById('armors-grid');
+      armorsGrid.innerHTML = '';
+      ARMORS.forEach((ar, idx) => {
+        const unlocked = state.unlockedArmors.has(ar.id);
+        const equipped = state.armorId === ar.id;
+        const canAfford = state.coins >= ar.price;
+
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-3.5 border-2 flex flex-col justify-between gap-2.5 transition ${
+          equipped
+            ? 'border-indigo-600 bg-indigo-50/80'
+            : unlocked
+            ? 'border-slate-200 bg-white'
+            : 'border-slate-200/80 bg-white/80'
+        }`;
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-400">#${idx + 1}</span>
+              <span class="w-5 h-5 rounded-full border border-black/15 shadow-sm" style="background:linear-gradient(135deg, ${ar.primary}, ${ar.trim})"></span>
+            </div>
+            <div class="font-display font-bold text-sm text-slate-900 mt-1">${ar.name}</div>
+            <div class="text-xs font-semibold text-teal-700 mt-1">${ar.bonusText}</div>
+          </div>
+          <button class="btn-game w-full py-2 px-3 rounded-xl text-xs font-bold ${
+            equipped
+              ? 'bg-emerald-600 text-white cursor-default'
+              : unlocked
+              ? 'bg-slate-800 hover:bg-slate-900 text-white'
+              : canAfford
+              ? 'bg-amber-500 hover:bg-amber-600 text-slate-950'
+              : 'bg-slate-200 text-slate-500'
+          }">
+            ${
+              equipped
+                ? '✓ Kuşanıldı'
+                : unlocked
+                ? 'Kuşan'
+                : `¤ ${ar.price} Sikke ile Aç`
+            }
+          </button>
+        `;
+
+        const actionBtn = card.querySelector('button');
+        actionBtn.onclick = () => {
+          if (equipped) return;
+          if (unlocked) {
+            state.armorId = ar.id;
+            applyAppearanceToRig();
+            updateHUD();
+            renderCustomizerUI();
+            sound.playSlash();
+            showToast(`${ar.name} kuşanıldı!`, 'info');
+          } else if (state.coins >= ar.price) {
+            state.coins -= ar.price;
+            state.unlockedArmors.add(ar.id);
+            state.armorId = ar.id;
+            applyAppearanceToRig();
+            updateHUD();
+            renderCustomizerUI();
+            sound.playUnlock();
+            showToast(`${ar.name} açıldı ve kuşanıldı!`, 'success');
+          } else {
+            showToast(`Bu zırh için ${ar.price} sikke gerekli. Soru çözerek sikke kazan!`, 'warning');
+          }
+        };
+
+        armorsGrid.appendChild(card);
+      });
+
+      updateHUD();
+    }
+
+    // --------------------------------------------------------------------------
+    // 9. EVENT LISTENERS (Keyboard, Touch/Click Raycast, Modals & HTML Download)
+    // --------------------------------------------------------------------------
+    document.getElementById('btn-strike-left').addEventListener('click', () => strikeSide('left'));
+    document.getElementById('btn-strike-right').addEventListener('click', () => strikeSide('right'));
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === '1') {
+        strikeSide('left');
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === '2') {
+        strikeSide('right');
+      }
+    });
+
+    // Direct tap/click on 3D dummies in the arena
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects([leftDummy.root, rightDummy.root], true);
+      if (hits.length > 0) {
+        const side = hits[0].object.userData.dummySide;
+        if (side === 'left' || side === 'right') {
+          strikeSide(side);
+        }
+      }
+    });
+
+    // Lobby Modal controls
+    const lobbyModal = document.getElementById('lobby-modal');
+    const customizerModal = document.getElementById('customizer-modal');
+
+    function openLobby() {
+      lobbyModal.classList.remove('hidden');
+    }
+    function closeLobby() {
+      lobbyModal.classList.add('hidden');
+    }
+
+    function openCustomizer(tabName = 'appearance') {
+      renderCustomizerUI();
+      switchCustomTab(tabName);
+      customizerModal.classList.remove('hidden');
+    }
+    function closeCustomizer() {
+      customizerModal.classList.add('hidden');
+    }
+
+    function switchCustomTab(tabName) {
+      document.querySelectorAll('.custom-tab').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = `custom-tab btn-game px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold shrink-0 ${
+          active ? 'bg-white text-indigo-700 border-t border-x border-slate-200' : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+      document.getElementById('tab-appearance').classList.toggle('hidden', tabName !== 'appearance');
+      document.getElementById('tab-swords').classList.toggle('hidden', tabName !== 'swords');
+      document.getElementById('tab-armors').classList.toggle('hidden', tabName !== 'armors');
+    }
+
+    document.querySelectorAll('.custom-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchCustomTab(btn.dataset.tab));
+    });
+
+    document.getElementById('btn-open-lobby').addEventListener('click', openLobby);
+    document.getElementById('btn-close-lobby').addEventListener('click', closeLobby);
+    document.getElementById('btn-start-battle').addEventListener('click', () => {
+      closeLobby();
+      showToast('Arena hazır! Doğru mankene vur!', 'success');
+    });
+    document.getElementById('btn-lobby-to-custom').addEventListener('click', () => {
+      closeLobby();
+      openCustomizer('swords');
+    });
+
+    document.getElementById('btn-open-customizer').addEventListener('click', () => openCustomizer('appearance'));
+    document.getElementById('btn-quick-custom').addEventListener('click', () => openCustomizer('swords'));
+    document.getElementById('btn-close-customizer').addEventListener('click', closeCustomizer);
+    document.getElementById('btn-done-customizing').addEventListener('click', closeCustomizer);
+
+    // Mode selection cards
+    document.querySelectorAll('.mode-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const selected = card.dataset.mode;
+        state.mode = selected;
+        state.myPts = 0;
+        state.oppPts = 0;
+
+        document.querySelectorAll('.mode-card').forEach(c => {
+          const isSel = c.dataset.mode === selected;
+          c.className = `mode-card btn-game text-left rounded-2xl p-4 border-2 ${
+            isSel ? 'border-indigo-500 bg-indigo-50/70' : 'border-slate-200 bg-white hover:border-sky-400'
+          }`;
+        });
+
+        rivalKnight.visible = selected === 'duel1v1' || selected === 'team';
+        updateHUD();
+        document.getElementById('lobby-status-msg').textContent =
+          selected === 'solo'
+            ? 'Solo Antrenman seçildi: kendi hızında ilerle.'
+            : selected === 'duel1v1'
+            ? '1v1 Düello aktif: rakip şövalye arenada seninle yarışıyor!'
+            : 'Takımlı Düello (2v2) aktif: takım puanı için hızlı ve doğru vur!';
+      });
+    });
+
+    // Room join / Quick match
+    document.getElementById('btn-join-room').addEventListener('click', () => {
+      const raw = document.getElementById('custom-room-input').value.trim().toUpperCase();
+      const code = raw ? `#${raw.replace(/^#+/, '')}` : `#TR5-${Math.floor(100 + Math.random() * 899)}`;
+      state.roomCode = code;
+      document.getElementById('room-code-badge').textContent = `ODA: ${code}`;
+      document.getElementById('lobby-status-msg').textContent = `${code} odasına bağlanıldı!`;
+      sound.playUnlock();
+    });
+
+    document.getElementById('btn-quick-match').addEventListener('click', () => {
+      const code = `#ARENA-${Math.floor(100 + Math.random() * 899)}`;
+      state.roomCode = code;
+      if (state.mode === 'solo') {
+        state.mode = 'duel1v1';
+        rivalKnight.visible = true;
+      }
+      document.getElementById('room-code-badge').textContent = `ODA: ${code}`;
+      document.getElementById('lobby-status-msg').textContent = `Hızlı eşleşme tamamlandı (${code})!`;
+      updateHUD();
+      sound.playUnlock();
+    });
+
+    // Sound toggle
+    document.getElementById('btn-toggle-sound').addEventListener('click', () => {
+      sound.muted = !sound.muted;
+      document.getElementById('sound-icon').textContent = sound.muted ? '🔇' : '🔊';
+      if (!sound.muted) {
+        sound.ensureContext();
+        sound.playCoinClink();
+      }
+    });
+
+    // Download standalone single-file HTML
+    document.getElementById('btn-download-html').addEventListener('click', () => {
+      try {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '5-sinif-matematik-duello-arenasi-3d.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Tek dosyalık HTML oyunu indirildi!', 'success');
+      } catch (err) {
+        showToast('İndirme başlatılamadı, sayfa içinden kaydedebilirsin.', 'warning');
+      }
+    });
+
+    // Resize handler
+    function onResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    window.addEventListener('resize', onResize);
+    onResize();
+
+    // --------------------------------------------------------------------------
+    // 10. HIGH-FPS ANIMATION LOOP (Smooth delta-time animations)
+    // --------------------------------------------------------------------------
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const t = now * 0.001;
+
+      // Subtle breathing & raised-sword readiness on player knight
+      const breathe = Math.sin(t * 3.2) * 0.03;
+      playerBodyPivot.position.y = breathe;
+
+      // Rival bot gentle pacing in Duel/Team modes
+      if (rivalKnight.visible) {
+        rivalKnight.position.x = Math.sin(t * 1.4) * 2.2;
+        rivalKnight.rotation.y = Math.sin(t * 2.5) * 0.18;
+
+        if (!state.inputLocked && state.currentQuestion) {
+          state.opponentTimer -= dt;
+          if (state.opponentTimer <= 0) {
+            state.opponentTimer = 3.5 + Math.random() * 2.5;
+            state.oppPts += state.mode === 'team' ? 6 : 5;
+            updateHUD();
+          }
+        }
+      }
+
+      // Sword swing animation (raised aloft -> decisive slash -> back aloft)
+      if (combatAnim.swinging) {
+        combatAnim.swingTime += dt;
+        const p = Math.min(1, combatAnim.swingTime / combatAnim.swingDuration);
+        const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+
+        const sideYaw = combatAnim.targetSide === 'left' ? 0.55 : -0.25;
+        rightArmPivot.rotation.x = -2.35 + ease * 1.95;
+        rightArmPivot.rotation.y = 0.15 + ease * sideYaw;
+        rightArmPivot.rotation.z = -0.22 - ease * 0.65;
+        playerBodyPivot.rotation.y = (combatAnim.targetSide === 'left' ? 0.18 : -0.18) * Math.sin(p * Math.PI);
+
+        if (p >= 1) {
+          combatAnim.swinging = false;
+          rightArmPivot.rotation.set(-2.35, 0.15, -0.22);
+          playerBodyPivot.rotation.y = 0;
+        }
+      } else if (!combatAnim.recoiling) {
+        // Gentle aloft sword sway
+        rightArmPivot.rotation.x = -2.35 + Math.sin(t * 2.6) * 0.05;
+        rightArmPivot.rotation.z = -0.22 + Math.cos(t * 2.2) * 0.04;
+      }
+
+      // Sword & player recoil when hitting a wrong/stone target ("kılıcımız ile geri tepiyoruz")
+      if (combatAnim.recoiling) {
+        combatAnim.recoilTime += dt;
+        const rp = Math.min(1, combatAnim.recoilTime / combatAnim.recoilDuration);
+        const kick = Math.sin(rp * Math.PI) * combatAnim.recoilStrength;
+
+        playerRoot.position.z = 6.2 + kick * 1.15;
+        playerBodyPivot.rotation.x = kick * 0.24;
+        rightArmPivot.rotation.x = -2.35 - kick * 0.55;
+        rightArmPivot.rotation.z = -0.22 + kick * 0.35;
+
+        if (rp >= 1) {
+          combatAnim.recoiling = false;
+          playerRoot.position.z = 6.2;
+          playerBodyPivot.rotation.x = 0;
+          rightArmPivot.rotation.set(-2.35, 0.15, -0.22);
+        }
+      }
+
+      // Camera shake decay
+      if (combatAnim.cameraShake > 0.001) {
+        camera.position.x = baseCamPos.x + (Math.random() - 0.5) * combatAnim.cameraShake;
+        camera.position.y = baseCamPos.y + (Math.random() - 0.5) * combatAnim.cameraShake * 0.7;
+        combatAnim.cameraShake *= Math.pow(0.04, dt);
+      } else {
+        camera.position.x += (baseCamPos.x - camera.position.x) * Math.min(1, dt * 12);
+        camera.position.y += (baseCamPos.y + breathe * 0.5 - camera.position.y) * Math.min(1, dt * 12);
+      }
+      camera.lookAt(baseCamLook);
+
+      // Animate both training dummies
+      [leftDummy, rightDummy].forEach((dum, idx) => {
+        if (dum.state === 'idle') {
+          dum.pivot.rotation.z = Math.sin(t * 2.1 + idx * 1.5) * 0.035;
+          dum.pivot.position.y = Math.abs(Math.sin(t * 2.1 + idx * 1.5)) * 0.04;
+        } else if (dum.state === 'split') {
+          dum.animTimer += dt;
+          const sp = Math.min(1, dum.animTimer / 0.55);
+          // Knockback & split tumble
+          const dir = dum.side === 'left' ? -1 : 1;
+          const baseX = dum.baseX ?? dum.root.userData?.baseX ?? 0;
+          const baseZ = dum.baseZ ?? dum.root.userData?.baseZ ?? -2.2;
+          dum.root.position.x = baseX + dir * sp * 2.4;
+          dum.root.position.z = baseZ - sp * 1.6;
+          dum.pivot.rotation.z = -dir * sp * 1.25;
+          dum.pivot.scale.setScalar(Math.max(0.05, 1 - sp * 0.65));
+        } else if (dum.state === 'stone') {
+          dum.animTimer += dt;
+          // Heavy stone settle & slight tremor
+          const tremor = Math.max(0, 1 - dum.animTimer * 3.5) * 0.08;
+          dum.pivot.position.x = (Math.random() - 0.5) * tremor;
+          dum.pivot.rotation.z = (dum.side === 'left' ? 0.08 : -0.08) * Math.min(1, dum.animTimer * 3);
+        }
+      });
+
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          scene.remove(pt.mesh);
+          pt.mesh.material.dispose();
+          particles.splice(i, 1);
+          continue;
+        }
+        pt.vel.y -= 18 * dt;
+        pt.mesh.position.addScaledVector(pt.vel, dt);
+        pt.mesh.rotation.x += 7 * dt;
+        pt.mesh.rotation.y += 6 * dt;
+        pt.mesh.scale.setScalar(Math.max(0.05, pt.life / pt.maxLife));
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Initialize first question & start loop
+    loadNextQuestion();
+    renderCustomizerUI();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
